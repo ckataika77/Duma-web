@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
-const workspaces = ["customer", "restaurant", "admin", "institution", "rider", "catering"];
+const workspaces = ["customer", "restaurant", "admin", "institution", "catering"];
 const customerPages = [
   "home",
   "explore",

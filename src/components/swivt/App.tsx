@@ -9,7 +9,6 @@ import {
   DeliveryContact,
   OnboardingPreview,
   OrderDetails,
-  PartnerSetup,
   ReferralPage,
 } from "./JourneyPages";
 import { useDemoRoute } from "./navigation";
@@ -71,8 +70,6 @@ import {
   AccountPage,
   Dialog,
   QuoteDialog,
-  RiderDelivery,
-  RiderSecondary,
   WorkspaceSecondary,
 } from "./SecondaryPages";
 import {
@@ -92,7 +89,6 @@ import {
   Home,
   LayoutDashboard,
   MapPin,
-  Menu,
   MessageCircle,
   Minus,
   Navigation,
@@ -104,12 +100,10 @@ import {
   ShoppingBag,
   Star,
   Store,
-  TrendingUp,
   UserRound,
   UsersRound,
   UtensilsCrossed,
   WalletCards,
-  X,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -189,11 +183,6 @@ const workspaceCopy: Record<
     eyebrow: "Tuesday 18 June",
     title: "Today at Basil & Bloom",
     subtitle: "48 orders so far, 12% ahead of last Tuesday",
-  },
-  rider: {
-    eyebrow: "Delivery partner",
-    title: "Your shift",
-    subtitle: "Demand is high around City Centre for the next 45 minutes",
   },
   admin: {
     eyebrow: "Tuesday 18 June · Malawi",
@@ -1210,7 +1199,7 @@ function OrderSummary({
 }
 
 const dashboardData: Record<
-  Exclude<Workspace, "customer" | "rider" | "catering">,
+  Exclude<Workspace, "customer" | "catering">,
   { metrics: [string, string, string][]; title: string; action: string }
 > = {
   restaurant: {
@@ -1845,194 +1834,6 @@ function DashboardSide({
   );
 }
 
-function RiderView() {
-  const [online, setOnline] = useState(true);
-  const [requestState, setRequestState] = useState<"new" | "accepted" | "declined" | "route">(
-    "new",
-  );
-  const [riderPage, setRiderPage] = useState("Deliveries");
-  const [riderAlerts, setRiderAlerts] = useState(false);
-  const [setup, setSetup] = useState(false);
-  return (
-    <main className="rider-page">
-      <div className="rider-phone">
-        <div className="mobile-head">
-          <Mark />
-          <button
-            className="icon-button"
-            aria-label="Rider notifications"
-            onClick={() => setRiderAlerts(true)}
-          >
-            <Bell size={20} />
-            <i />
-          </button>
-        </div>
-        <div className="rider-page-tabs">
-          {["Deliveries", "Earnings", "Performance", "Safety"].map((item) => (
-            <button
-              className={riderPage === item ? "active" : ""}
-              key={item}
-              onClick={() => setRiderPage(item)}
-            >
-              {item}
-            </button>
-          ))}
-          <button onClick={() => setSetup(true)}>Join SWIVT</button>
-        </div>
-        {riderPage !== "Deliveries" ? (
-          <RiderSecondary page={riderPage} />
-        ) : requestState === "route" ? (
-          <RiderDelivery finish={() => setRequestState("new")} />
-        ) : (
-          <>
-            <div className="rider-greeting">
-              <div>
-                <span>{workspaceCopy.rider.eyebrow}</span>
-                <h1>Chikondi M.</h1>
-              </div>
-              <button
-                onClick={() => setOnline(!online)}
-                className={online ? "toggle on" : "toggle"}
-              >
-                <span /> {online ? "Online" : "Offline"}
-              </button>
-            </div>
-            <div className="rider-map">
-              <div className="map-road r1" />
-              <div className="map-road r2" />
-              <div className="map-road r3" />
-              <span className="zone z1">Area 10</span>
-              <span className="zone z2">City Centre</span>
-              <div className="rider-pin">
-                <Navigation size={18} fill="currentColor" />
-              </div>
-              <div className="hotspot">
-                <Zap size={15} fill="currentColor" /> High demand
-              </div>
-            </div>
-            <section className="rider-sheet">
-              <div className="sheet-handle" />
-              <div className="earnings-head">
-                <div>
-                  <small>Today’s earnings</small>
-                  <strong>MWK 28,400</strong>
-                </div>
-                <span>
-                  +18% <TrendingUp size={15} />
-                </span>
-              </div>
-              <div className="rider-stats">
-                <div>
-                  <b>7</b>
-                  <small>Deliveries</small>
-                </div>
-                <div>
-                  <b>4h 12m</b>
-                  <small>Online</small>
-                </div>
-                <div>
-                  <b>4.9</b>
-                  <small>Rating</small>
-                </div>
-              </div>
-              <div className="request">
-                {!online && requestState === "new" ? (
-                  <div className="accepted-delivery">
-                    <span>
-                      <Clock3 size={22} />
-                    </span>
-                    <h3>You’re offline</h3>
-                    <p>Go online when you’re ready to receive delivery requests.</p>
-                    <button onClick={() => setOnline(true)}>Go online</button>
-                  </div>
-                ) : requestState === "accepted" ? (
-                  <div className="accepted-delivery">
-                    <span>
-                      <Check size={22} />
-                    </span>
-                    <h3>Delivery accepted</h3>
-                    <p>Head to Kaya Kitchen in Area 3. The order will be ready in 8 minutes.</p>
-                    <button onClick={() => setRequestState("route")}>
-                      <Navigation size={17} /> Start navigation
-                    </button>
-                  </div>
-                ) : requestState === "declined" ? (
-                  <div className="accepted-delivery">
-                    <span>
-                      <Clock3 size={22} />
-                    </span>
-                    <h3>Finding another request</h3>
-                    <p>Stay online and we’ll send the next suitable delivery your way.</p>
-                    <button onClick={() => setRequestState("new")}>Show next request</button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="request-top">
-                      <span>
-                        <Zap size={15} fill="currentColor" /> New request
-                      </span>
-                      <b>00:24</b>
-                    </div>
-                    <h3>Kaya Kitchen</h3>
-                    <div className="route-row">
-                      <span className="route-dots">
-                        <i />
-                        <i />
-                      </span>
-                      <div>
-                        <p>Area 3, Chilambula Road</p>
-                        <p>Area 10, Mwayi Avenue</p>
-                      </div>
-                    </div>
-                    <div className="request-meta">
-                      <span>
-                        <Navigation size={15} /> 4.8 km
-                      </span>
-                      <span>
-                        <Clock3 size={15} /> 22 min
-                      </span>
-                      <b>MWK 4,200</b>
-                    </div>
-                    <div className="request-actions">
-                      <button onClick={() => setRequestState("declined")}>
-                        <X size={18} /> Decline
-                      </button>
-                      <button onClick={() => setRequestState("accepted")}>
-                        <Check size={18} /> Accept delivery
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </section>
-          </>
-        )}
-      </div>
-      {setup && <PartnerSetup close={() => setSetup(false)} />}
-      {riderAlerts && (
-        <Dialog title="Rider updates" close={() => setRiderAlerts(false)}>
-          <div className="product-form">
-            <h3>Lunch demand is picking up</h3>
-            <p>City Centre and Area 10 are popular pickup areas in this demo.</p>
-            <h3>Weekly target reminder</h3>
-            <p>You’re 8 deliveries away from your weekly goal.</p>
-            <button
-              className="form-submit"
-              onClick={() => {
-                setRiderAlerts(false);
-                setRiderPage("Performance");
-              }}
-            >
-              View performance
-              <ArrowRight size={16} />
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </main>
-  );
-}
-
 function CateringView() {
   const [searched, setSearched] = useState(false);
   const [occasion, setOccasion] = useState("");
@@ -2233,7 +2034,6 @@ function SwivtApp() {
         <CustomerSubPage page={page} setPage={setPage} cart={cart} />
       )}
       {isDash && <Dashboard key={workspace} type={workspace} setWorkspace={changeWorkspace} />}
-      {workspace === "rider" && <RiderView />}
       {workspace === "catering" && <CateringView />}
       {workspace === "customer" && <BottomNav page={page} setPage={setPage} />}
       <UtilitySheet

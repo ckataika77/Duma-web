@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import {
   ArrowRight,
   Bell,
-  Bike,
   Check,
   ChevronRight,
   ChevronsUpDown,
@@ -38,7 +37,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
-export type Workspace = "customer" | "restaurant" | "rider" | "admin" | "institution" | "catering";
+export type Workspace = "customer" | "restaurant" | "admin" | "institution" | "catering";
 export type CustomerPage =
   | "home"
   | "explore"
@@ -54,7 +53,6 @@ export type CustomerPage =
 export const workspaces: { id: Workspace; label: string; eyebrow: string; icon: LucideIcon }[] = [
   { id: "customer", label: "Food delivery", eyebrow: "Personal", icon: ShoppingBag },
   { id: "restaurant", label: "Restaurant Hub", eyebrow: "Basil & Bloom", icon: Store },
-  { id: "rider", label: "Rider", eyebrow: "Delivery partner", icon: Bike },
   { id: "admin", label: "Operations", eyebrow: "SWIVT platform", icon: LayoutDashboard },
   { id: "institution", label: "SWIVT for Work", eyebrow: "Acme Malawi", icon: UsersRound },
   { id: "catering", label: "Catering", eyebrow: "Events & groups", icon: UtensilsCrossed },

@@ -12,7 +12,6 @@ import {
   FileText,
   MapPin,
   Megaphone,
-  MoreHorizontal,
   Plus,
   Search,
   ShieldCheck,
