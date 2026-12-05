@@ -16,7 +16,7 @@ export function ProductDetails() {
   const replacing = commerce.lines.length > 0 && commerce.lines[0].place !== dish.place;
   const unitPrice = dish.price + (size === "Large" ? 2500 : 0) + extras.length * 1200;
   return (
-    <Dialog title={added ? "A good choice." : "Make it yours"} close={() => commerce.setDish(null)}>
+    <Dialog title={added ? "A good choice" : "Make it yours"} close={() => commerce.setDish(null)}>
       {added ? (
         <div className="quote-success">
           <span>

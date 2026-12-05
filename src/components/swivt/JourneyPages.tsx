@@ -56,10 +56,9 @@ export function OnboardingPreview({ close }: { close: () => void }) {
           <>
             <div className="onboarding-art">
               <SlideIcon size={62} strokeWidth={1.3} />
-              <span>SWIVT DELIVERIES</span>
+              <span>SWIVT deliveries</span>
             </div>
             <div className="onboarding-copy">
-              <span className="section-kicker">GOOD FOOD. GOOD DAYS.</span>
               <h2>{slides[slide].title}</h2>
               <p>{slides[slide].copy}</p>
               <div className="slide-dots">
@@ -89,7 +88,7 @@ export function OnboardingPreview({ close }: { close: () => void }) {
             <span>
               <Check size={32} />
             </span>
-            <h3>You’re ready to explore.</h3>
+            <h3>You’re ready to explore</h3>
             <p>
               The onboarding preview is complete. No account, authentication session or verification
               has been created.
@@ -104,7 +103,7 @@ export function OnboardingPreview({ close }: { close: () => void }) {
             <span>
               <MessageCircle size={30} />
             </span>
-            <h3>Reset preview ready.</h3>
+            <h3>Reset preview ready</h3>
             <p>
               In a connected product, a password-reset link would be sent to your registered email.
               This demo hasn’t sent an email.
@@ -144,20 +143,20 @@ export function OnboardingPreview({ close }: { close: () => void }) {
             <div>
               <span className="section-kicker">
                 {screen === "verify"
-                  ? "ONE SMALL STEP"
+                  ? "One small step"
                   : screen === "setup"
-                    ? "MAKE YOURSELF AT HOME"
-                    : "WELCOME TO THE TABLE"}
+                    ? "Make yourself at home"
+                    : "Welcome to the table"}
               </span>
               <h2>
                 {screen === "login"
-                  ? "Sign in to your good days."
+                  ? "Sign in to your good days"
                   : screen === "verify"
-                    ? "Verify your number."
+                    ? "Verify your number"
                     : screen === "reset"
-                      ? "Let’s get you back in."
+                      ? "Let’s get you back in"
                       : screen === "setup"
-                        ? "Your delivery details."
+                        ? "Your delivery details"
                         : "A fresh start, with SWIVT."}
               </h2>
             </div>
@@ -300,8 +299,8 @@ export function OrderDetails({ restaurant, close }: { restaurant: string; close:
       <div className="order-detail-banner">
         <PackageCheck size={26} />
         <div>
-          <span>DELIVERED</span>
-          <h3>A good meal, delivered.</h3>
+          <span>Delivered</span>
+          <h3>A good meal, delivered</h3>
           <p>Order SW-2820 · 12 June 2025</p>
         </div>
       </div>
@@ -386,7 +385,7 @@ export function OrderDetails({ restaurant, close }: { restaurant: string; close:
             </>
           ) : (
             <>
-              <h3>Let’s make this right.</h3>
+              <h3>Let’s make this right</h3>
               <label>
                 Issue type
                 <select>
@@ -423,7 +422,7 @@ export function OrderDetails({ restaurant, close }: { restaurant: string; close:
             <p className="inline-success">
               <Check size={17} />
               {tab === "Review"
-                ? "Your sample review is saved in this dialog."
+                ? "Your sample review is saved in this dialog"
                 : "Your report is prepared. No support message or refund has been sent."}
             </p>
           )}
@@ -444,7 +443,7 @@ export function ReferralPage({ back }: { back: () => void }) {
         <span className="referral-symbol">
           <Gift size={55} strokeWidth={1.2} />
         </span>
-        <span className="section-kicker">GOOD THINGS ARE BETTER SHARED</span>
+        <span className="section-kicker">Good things are better shared</span>
         <h1>
           Bring a friend.
           <br />
@@ -499,8 +498,8 @@ export function BookingCentre() {
     <div className="booking-centre">
       <div className="section-heading">
         <div>
-          <span className="section-kicker">YOUR GATHERINGS</span>
-          <h2>Plans worth looking forward to.</h2>
+          <span className="section-kicker">Your gatherings</span>
+          <h2>Plans worth looking forward to</h2>
         </div>
       </div>
       <div className="booking-summary">
@@ -508,7 +507,7 @@ export function BookingCentre() {
           <Store size={28} />
         </span>
         <div>
-          <small>DEMO BOOKING · EVT-0142</small>
+          <small>Demo booking · EVT-0142</small>
           <h3>Acme team celebration</h3>
           <p>Basil & Bloom Events · 80 guests · City Centre</p>
         </div>
@@ -530,8 +529,8 @@ export function BookingCentre() {
       {selected && (
         <Dialog title="Acme team celebration" close={() => setSelected(false)}>
           <div className="statement-detail">
-            <span className="section-kicker">BASIL & BLOOM EVENTS</span>
-            <h3>A table for 80.</h3>
+            <span className="section-kicker">Basil & Bloom Events</span>
+            <h3>A table for 80</h3>
             <p>Buffet menu · Full service · City Centre</p>
             <dl>
               <div>
@@ -637,7 +636,7 @@ export function DeliveryContact({ mode, close }: { mode: string; close: () => vo
               <Store size={20} />
             </span>
             <div>
-              <small>PICKUP</small>
+              <small>Pickup</small>
               <h3>Basil & Bloom</h3>
               <p>Area 10, Lilongwe</p>
             </div>
@@ -647,7 +646,7 @@ export function DeliveryContact({ mode, close }: { mode: string; close: () => vo
               <MapPin size={20} />
             </span>
             <div>
-              <small>DELIVERY</small>
+              <small>Delivery</small>
               <h3>Mwayi Avenue</h3>
               <p>Area 10, Lilongwe · 4.8 km route</p>
             </div>
@@ -687,7 +686,7 @@ export function PartnerSetup({ close }: { close: () => void }) {
           <span>
             <ShieldCheck size={32} />
           </span>
-          <h3>Your application preview is ready.</h3>
+          <h3>Your application preview is ready</h3>
           <p>
             {draft.name}, your sample application is prepared for review. No documents have been
             uploaded or submitted, and no rider account has been created.
@@ -888,8 +887,8 @@ export function CateringPackages({ requestQuote }: { requestQuote: (provider: st
     <section className="packages-page">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">COMPARE YOUR OPTIONS</span>
-          <h2>Find your kind of gathering.</h2>
+          <span className="section-kicker">Compare your options</span>
+          <h2>Find your kind of gathering</h2>
           <p>Sample packages to help you plan. Final prices would be confirmed by the caterer.</p>
         </div>
         <label className="guest-calculator">
@@ -907,7 +906,7 @@ export function CateringPackages({ requestQuote }: { requestQuote: (provider: st
         {providers.map((provider, i) => (
           <article className={i === 0 ? "featured" : ""} key={provider.name}>
             <header>
-              <span>{i === 0 ? "HOST FAVOURITE" : "CURATED CATERER"}</span>
+              <span>{i === 0 ? "Host favourite" : "Curated caterer"}</span>
               <small>
                 <Star size={13} fill="currentColor" />
                 {provider.rating}

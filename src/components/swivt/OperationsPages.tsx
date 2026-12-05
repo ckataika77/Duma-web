@@ -70,7 +70,6 @@ function Finance({ mode }: { mode: Mode }) {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">CLEAR. TRANSPARENT. ON TIME.</span>
           <h2>
             {mode === "institution" ? "One bill. A well-fed team." : "Your money, at a glance."}
           </h2>
@@ -93,7 +92,7 @@ function Finance({ mode }: { mode: Mode }) {
       <div className="finance-summary">
         <article className="balance-dark">
           <WalletCards size={24} />
-          <small>{mode === "institution" ? "CURRENT MONTH SPEND" : "AVAILABLE FOR PAYOUT"}</small>
+          <small>{mode === "institution" ? "Current month spend" : "Available for payout"}</small>
           <strong>
             {money(period === "This month" ? (mode === "institution" ? 1280000 : 842000) : 784600)}
           </strong>
@@ -111,7 +110,7 @@ function Finance({ mode }: { mode: Mode }) {
           <span className="finance-icon">
             <BarChart3 size={22} />
           </span>
-          <small>{mode === "institution" ? "MEALS ORDERED" : "GROSS SALES"}</small>
+          <small>{mode === "institution" ? "Meals ordered" : "Gross sales"}</small>
           <strong>{mode === "institution" ? "84 meals" : money(924000)}</strong>
           <p>Across all locations this period</p>
         </article>
@@ -119,7 +118,7 @@ function Finance({ mode }: { mode: Mode }) {
           <span className="finance-icon">
             <CreditCard size={22} />
           </span>
-          <small>{mode === "institution" ? "BUDGET REMAINING" : "PLATFORM COMMISSION"}</small>
+          <small>{mode === "institution" ? "Budget remaining" : "Platform commission"}</small>
           <strong>{money(mode === "institution" ? 720000 : 82000)}</strong>
           <p>
             {mode === "institution"
@@ -161,7 +160,7 @@ function Finance({ mode }: { mode: Mode }) {
             <div className="statement-brand">
               <FileText size={29} />
               <span>
-                SWIVT<small>DEMO STATEMENT</small>
+                SWIVT<small>Demo statement</small>
               </span>
             </div>
             <h3>{selected[1]}</h3>
@@ -206,7 +205,7 @@ function Finance({ mode }: { mode: Mode }) {
           >
             <p>
               {mode === "institution"
-                ? "Review the details on your organisation’s demo invoice."
+                ? "Review the details on your organisation’s demo invoice"
                 : "Preview a payout to your nominated settlement account. No transfer will be made."}
             </p>
             <label>
@@ -263,8 +262,8 @@ function Promotions() {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">GIVE THEM A REASON TO RETURN</span>
-          <h2>A little offer. A lot of love.</h2>
+          <span className="section-kicker">Give them a reason to return</span>
+          <h2>A little offer. A lot of love</h2>
         </div>
         <button className="primary-action" onClick={() => setCreating(true)}>
           <Plus size={17} /> Create promotion
@@ -411,8 +410,7 @@ function Locations({ mode }: { mode: Mode }) {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">EVERY NEIGHBOURHOOD. ONE WORKSPACE.</span>
-          <h2>{mode === "institution" ? "Your team’s places." : "Make yourself local."}</h2>
+          <h2>{mode === "institution" ? "Your team’s places" : "Make yourself local."}</h2>
         </div>
         <button
           className="primary-action"
@@ -433,7 +431,7 @@ function Locations({ mode }: { mode: Mode }) {
               <span>
                 <MapPin size={23} fill="currentColor" />
               </span>
-              <small>LILONGWE</small>
+              <small>Lilongwe</small>
             </div>
             <div className="location-content">
               <span className={`status-label ${location.open ? "good" : "waiting"}`}>
@@ -558,8 +556,7 @@ function People({ mode }: { mode: Mode }) {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">GREAT TEAMS. CLEAR RESPONSIBILITIES.</span>
-          <h2>The right access for every role.</h2>
+          <h2>The right access for every role</h2>
         </div>
         <button
           className="primary-action"
@@ -905,7 +902,7 @@ function Queue({ page }: { page: string }) {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">SWIVT OPERATIONS</span>
+          <span className="section-kicker">SWIVT operations</span>
           <h2>{config.intro}</h2>
           <p>{config.description}</p>
         </div>
@@ -1074,8 +1071,8 @@ function Reports() {
           setGenerated(true);
         }}
       >
-        <span className="section-kicker">MAKE INFORMED DECISIONS</span>
-        <h2>Build your report.</h2>
+        <span className="section-kicker">Make informed decisions</span>
+        <h2>Build your report</h2>
         <p>Choose a dataset and reporting window. Exports contain sample data only.</p>
         <label>
           Report type
@@ -1119,7 +1116,7 @@ function Reports() {
       <section className="report-preview">
         {generated ? (
           <>
-            <span className="section-kicker">REPORT READY</span>
+            <span className="section-kicker">Report ready</span>
             <h2>{report}</h2>
             <p>SWIVT sample dataset · Not live analytics</p>
             <div className="report-numbers">
@@ -1135,7 +1132,7 @@ function Reports() {
         ) : (
           <div className="report-empty">
             <FileText size={45} strokeWidth={1} />
-            <h3>A clearer view starts here.</h3>
+            <h3>A clearer view starts here</h3>
             <p>Your report preview will appear once you generate it.</p>
           </div>
         )}
@@ -1158,8 +1155,8 @@ function Zones() {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">REACH THE RIGHT NEIGHBOURHOODS</span>
-          <h2>Deliver a little further.</h2>
+          <span className="section-kicker">Reach the right neighbourhoods</span>
+          <h2>Deliver a little further</h2>
         </div>
         <button
           className="primary-action"
@@ -1177,7 +1174,7 @@ function Zones() {
         <div className="zone-map">
           <div className="zone-ring one" />
           <div className="zone-ring two" />
-          <span className="zone-map-label">LILONGWE</span>
+          <span className="zone-map-label">Lilongwe</span>
           <div className="zone-marker">
             <MapPin size={24} />
           </div>
@@ -1284,7 +1281,7 @@ function Reviews() {
           <span>340+ customer reviews</span>
         </div>
         <section>
-          <h2>Good food gets people talking.</h2>
+          <h2>Good food gets people talking</h2>
           <p>Read feedback, celebrate your team and keep getting better.</p>
         </section>
       </div>
@@ -1363,7 +1360,7 @@ function GroupOrder() {
     <div className="group-order-layout">
       <div className="group-order-intro">
         <UsersRound size={36} />
-        <span className="section-kicker">EVERYONE GETS A SEAT</span>
+        <span className="section-kicker">Everyone gets a seat</span>
         <h2>
           One order.
           <br />
@@ -1513,9 +1510,9 @@ function OrderBoard({ mode }: { mode: Mode }) {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">EVERY ORDER DESERVES CARE</span>
+          <span className="section-kicker">Every order deserves care</span>
           <h2>
-            {mode === "admin" ? "Keep the marketplace moving." : "Your kitchen’s next great meal."}
+            {mode === "admin" ? "Keep the marketplace moving" : "Your kitchen’s next great meal."}
           </h2>
         </div>
         <span className="demo-live-label">
@@ -1586,7 +1583,7 @@ function OrderBoard({ mode }: { mode: Mode }) {
       {!orders.some((item) => filter === "All" || item.status === filter) && (
         <div className="empty-state">
           <Clock3 size={32} />
-          <h2>Nothing here right now.</h2>
+          <h2>Nothing here right now</h2>
           <p>Orders with this status will appear here.</p>
         </div>
       )}
@@ -1699,8 +1696,8 @@ function MenuManager() {
     <div className="ops-stack">
       <div className="ops-toolbar">
         <div>
-          <span className="section-kicker">FRESH FROM YOUR KITCHEN</span>
-          <h2>A menu worth coming back for.</h2>
+          <span className="section-kicker">Fresh from your kitchen</span>
+          <h2>A menu worth coming back for</h2>
         </div>
         <button
           className="primary-action"
@@ -1900,8 +1897,8 @@ function PlatformSettings() {
           setSaved(true);
         }}
       >
-        <span className="section-kicker">PLATFORM CONFIGURATION</span>
-        <h2>Set the ground rules.</h2>
+        <span className="section-kicker">Platform configuration</span>
+        <h2>Set the ground rules</h2>
         <p>
           Preview commission, delivery and service-fee configuration. These settings do not affect
           real orders or payments.
@@ -1957,12 +1954,12 @@ function PlatformSettings() {
       </form>
       <aside className="workspace-info">
         <ShieldCheck size={30} />
-        <h3>Changes with care.</h3>
+        <h3>Changes with care</h3>
         <p>
           Commission and settlement settings should be restricted to authorised administrators and
           recorded in audit logs in the connected product.
         </p>
-        <span>SIMULATED PLATFORM SETTINGS</span>
+        <span>Simulated platform settings</span>
       </aside>
     </div>
   );

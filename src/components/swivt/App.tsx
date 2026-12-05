@@ -13,6 +13,36 @@ import {
   ReferralPage,
 } from "./JourneyPages";
 import { useDemoRoute } from "./navigation";
+import {
+  Header,
+  Mark,
+  Ticket,
+  UtilitySheet,
+  WorkspaceSwitcher,
+  type CustomerPage,
+  type Workspace,
+} from "./shell";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 const OperationsPage = lazy(() => import("./OperationsPages"));
 const operationsPages = [
   "Finance",
@@ -83,28 +113,6 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-
-type Workspace = "customer" | "restaurant" | "rider" | "admin" | "institution" | "catering";
-type CustomerPage =
-  | "home"
-  | "explore"
-  | "orders"
-  | "offers"
-  | "saved"
-  | "profile"
-  | "restaurant"
-  | "cart"
-  | "checkout"
-  | "tracking";
-
-const workspaces: { id: Workspace; label: string; eyebrow: string; icon: LucideIcon }[] = [
-  { id: "customer", label: "Food delivery", eyebrow: "Personal", icon: ShoppingBag },
-  { id: "restaurant", label: "Restaurant Hub", eyebrow: "Basil & Bloom", icon: Store },
-  { id: "rider", label: "Rider", eyebrow: "Delivery partner", icon: Bike },
-  { id: "admin", label: "Operations", eyebrow: "SWIVT platform", icon: LayoutDashboard },
-  { id: "institution", label: "SWIVT for Work", eyebrow: "Acme Malawi", icon: UsersRound },
-  { id: "catering", label: "Catering", eyebrow: "Events & groups", icon: UtensilsCrossed },
-];
 
 const restaurants = [
   {
@@ -178,152 +186,31 @@ const workspaceCopy: Record<
   { eyebrow: string; title: string; subtitle: string }
 > = {
   restaurant: {
-    eyebrow: "Tuesday, 18 June",
-    title: "Good morning, Thandi",
-    subtitle: "Your kitchen is performing 12% better than last Tuesday.",
+    eyebrow: "Tuesday 18 June",
+    title: "Today at Basil & Bloom",
+    subtitle: "48 orders so far, 12% ahead of last Tuesday",
   },
   rider: {
     eyebrow: "Delivery partner",
-    title: "Ready to ride, Chikondi?",
-    subtitle: "Demand is high around City Centre for the next 45 minutes.",
+    title: "Your shift",
+    subtitle: "Demand is high around City Centre for the next 45 minutes",
   },
   admin: {
-    eyebrow: "Live operations · Malawi",
+    eyebrow: "Tuesday 18 June · Malawi",
     title: "Platform overview",
-    subtitle: "A real-time view of orders, partners and platform health.",
+    subtitle: "Orders, partners and delivery health across every city",
   },
   institution: {
     eyebrow: "Acme Malawi workspace",
-    title: "Meals that work around your team",
-    subtitle: "Plan, approve and manage meals across every office and schedule.",
+    title: "Team meals at Acme Malawi",
+    subtitle: "Plan, approve and pay for meals across both offices",
   },
   catering: {
     eyebrow: "SWIVT Gather",
-    title: "Make the table memorable",
-    subtitle: "Curated caterers and effortless planning for every kind of gathering.",
+    title: "Plan an event menu",
+    subtitle: "Compare caterers, request quotes and track bookings for 10 to 1,000 guests",
   },
 };
-
-function Mark({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="brand">
-      <span className="brand-mark">
-        <Zap size={18} strokeWidth={2.8} />
-      </span>
-      {!compact && <span>SWIVT</span>}
-    </div>
-  );
-}
-
-function WorkspacePicker({
-  workspace,
-  setWorkspace,
-}: {
-  workspace: Workspace;
-  setWorkspace: (v: Workspace) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const active = workspaces.find((item) => item.id === workspace)!;
-  return (
-    <div className="workspace-picker">
-      <button className="workspace-trigger" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className="workspace-icon">
-          <active.icon size={18} />
-        </span>
-        <span>
-          <small>{active.eyebrow}</small>
-          <b>{active.label}</b>
-        </span>
-        <ChevronDown size={16} className={open ? "rotate" : ""} />
-      </button>
-      {open && (
-        <div className="workspace-menu">
-          <div className="menu-label">Switch workspace</div>
-          {workspaces.map((item) => (
-            <button
-              key={item.id}
-              className={workspace === item.id ? "selected" : ""}
-              onClick={() => {
-                setWorkspace(item.id);
-                setOpen(false);
-              }}
-            >
-              <item.icon size={18} />
-              <span>
-                <b>{item.label}</b>
-                <small>{item.eyebrow}</small>
-              </span>
-              {workspace === item.id && <Check size={16} />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Header({
-  workspace,
-  setWorkspace,
-  cart,
-  page,
-  setPage,
-  openPanel,
-}: {
-  workspace: Workspace;
-  setWorkspace: (v: Workspace) => void;
-  cart: number;
-  page: CustomerPage;
-  setPage: (v: CustomerPage) => void;
-  openPanel: (v: "notifications" | "profile") => void;
-}) {
-  return (
-    <header className="topbar">
-      <div className="header-inner">
-        <Mark />
-        <nav className="desktop-nav">
-          <button
-            className={page === "home" || page === "explore" ? "active" : ""}
-            onClick={() => setPage("home")}
-          >
-            Discover
-          </button>
-          <button
-            className={page === "orders" || page === "tracking" ? "active" : ""}
-            onClick={() => setPage("orders")}
-          >
-            Orders
-          </button>
-          <button className={page === "offers" ? "active" : ""} onClick={() => setPage("offers")}>
-            Offers
-          </button>
-          <button className={page === "saved" ? "active" : ""} onClick={() => setPage("saved")}>
-            Saved
-          </button>
-        </nav>
-        <div className="header-actions">
-          <WorkspacePicker workspace={workspace} setWorkspace={setWorkspace} />
-          <button
-            className="icon-button"
-            aria-label="Notifications"
-            onClick={() => openPanel("notifications")}
-          >
-            <Bell size={20} />
-            <i />
-          </button>
-          <button className="cart-button" onClick={() => setPage("cart")}>
-            <ShoppingBag size={19} />
-            <span>Cart</span>
-            {cart > 0 && <b>{cart}</b>}
-          </button>
-          <button className="avatar" onClick={() => openPanel("profile")}>
-            TM
-          </button>
-        </div>
-      </div>
-    </header>
-  );
-}
 
 function RestaurantCard({
   item,
@@ -334,9 +221,10 @@ function RestaurantCard({
 }) {
   const commerce = useCommerce();
   const liked = commerce.saved.includes(item.name);
+  const freeDelivery = item.fee === "MWK 0";
   return (
     <article
-      className="restaurant-card"
+      className="group flex cursor-pointer flex-col gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       role="link"
       tabIndex={0}
       aria-label={`View ${item.name}`}
@@ -352,11 +240,15 @@ function RestaurantCard({
         onOpen();
       }}
     >
-      <div className="restaurant-image">
-        <img src={item.image} alt="" />
-        <span className="image-tag">{item.tag}</span>
+      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={item.image}
+          alt=""
+          className="size-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02]"
+        />
         <button
-          className={liked ? "like liked" : "like"}
+          className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-background/90 text-foreground transition-colors duration-150 hover:bg-background"
           onClick={(event) => {
             event.stopPropagation();
             commerce.toggleSaved(item.name);
@@ -364,26 +256,46 @@ function RestaurantCard({
           aria-label={`${liked ? "Unsave" : "Save"} ${item.name}`}
           aria-pressed={liked}
         >
-          <Heart size={19} fill={liked ? "currentColor" : "none"} />
+          <Heart
+            className={liked ? "size-4 text-brand" : "size-4"}
+            strokeWidth={1.5}
+            fill={liked ? "currentColor" : "none"}
+          />
         </button>
       </div>
-      <div className="card-body">
-        <div className="card-title">
-          <h3>{item.name}</h3>
-          <span>
-            <Star size={14} fill="currentColor" /> {item.rating}
+      <div className="flex flex-col gap-1 px-0.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="text-[15px] font-medium">{item.name}</h3>
+          <span className="flex items-center gap-1 text-[13px] tabular-nums">
+            <Star className="size-3.5" strokeWidth={1.5} fill="currentColor" />
+            {item.rating}
           </span>
         </div>
-        <p>{item.cuisine}</p>
-        <div className="meta">
-          <span>
-            <Clock3 size={15} /> {item.time}
+        <p className="text-[13px] text-muted-foreground">{item.cuisine}</p>
+        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <Clock3 className="size-3.5" strokeWidth={1.5} />
+          <span className="tabular-nums">{item.time}</span>
+          <span aria-hidden>·</span>
+          <span className={freeDelivery ? "text-foreground" : ""}>
+            {freeDelivery ? "Free delivery" : `${item.fee} delivery`}
           </span>
-          <span className="dot">·</span>
-          <span>{item.fee} delivery</span>
-        </div>
+        </p>
       </div>
     </article>
+  );
+}
+
+function SectionHead({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <div className="flex items-end justify-between gap-4">
+      <h2 className="text-2xl font-medium">{title}</h2>
+      {action && (
+        <Button variant="ghost" className="-mr-2.5 gap-1.5 text-muted-foreground" onClick={onAction}>
+          {action}
+          <ArrowRight className="size-4" strokeWidth={1.5} />
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -413,62 +325,65 @@ function CustomerHome({
             ? /Indian/.test(item.cuisine)
             : false),
   );
-  const categories = [
-    "All",
-    "Local favourites",
-    "Burgers",
-    "Healthy",
-    "Pizza",
-    "Asian",
-    "Desserts",
-  ];
+  const categories = ["All", "Local favourites", "Burgers", "Healthy", "Pizza", "Asian", "Desserts"];
   return (
-    <main>
-      <section className="hero-wrap">
-        <div className="hero">
-          <div className="hero-copy">
-            <div className="eyebrow light">
-              <span /> Lilongwe’s favourites, delivered
-            </div>
-            <h1>
-              Good food.
-              <br />
-              <em>Right on time.</em>
-            </h1>
-            <p>
-              From neighbourhood favourites to new discoveries, get exactly what you’re craving.
-            </p>
-            <div className="search-box">
-              <Search size={21} />
-              <input
+    <main className="pb-24 md:pb-16">
+      <section className="mx-auto grid max-w-[1320px] items-center gap-10 px-6 pt-10 pb-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-8 lg:pt-12">
+        <div className="flex flex-col gap-6">
+          <h1 className="text-[40px] leading-[1.06] font-medium tracking-[-0.02em] text-balance lg:text-[56px] lg:tracking-[-0.03em]">
+            Lilongwe’s kitchens, at your door in about 24 minutes
+          </h1>
+          <p className="max-w-[34rem] text-lg leading-7 text-muted-foreground">
+            Order from neighbourhood favourites and new places nearby, then follow your rider from
+            the pass to your gate.
+          </p>
+          <form
+            className="flex max-w-[34rem] gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              findFood();
+            }}
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.5}
+              />
+              <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => event.key === "Enter" && findFood()}
-                placeholder="Search restaurants, dishes or cuisines"
+                placeholder="Search dishes or restaurants"
+                aria-label="Search dishes or restaurants"
+                className="h-12 rounded-lg bg-card pl-10 text-[15px]"
               />
-              <button onClick={findFood}>Find food</button>
             </div>
-            <button
-              className="delivery-line location-trigger"
-              onClick={() => setChoosingLocation(true)}
-            >
-              <MapPin size={17} />
-              <span>Deliver to</span>
-              <b>{commerce.location}</b>
-              <ChevronDown size={15} />
-            </button>
-          </div>
-          <div className="hero-image">
-            <img src="/assets/swivt-feast.png" alt="A generous table of freshly prepared food" />
-            <div className="floating-status">
-              <span>
-                <Clock3 size={18} />
-              </span>
-              <div>
-                <small>Average delivery</small>
-                <b>24 minutes</b>
-              </div>
-            </div>
+            <Button type="submit" className="h-12 rounded-lg px-5 text-[15px]">
+              Find food
+            </Button>
+          </form>
+          <button
+            className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground"
+            onClick={() => setChoosingLocation(true)}
+          >
+            <MapPin className="size-4" strokeWidth={1.5} />
+            Deliver to
+            <span className="text-foreground">{commerce.location}</span>
+            <ChevronDown className="size-4" strokeWidth={1.5} />
+          </button>
+        </div>
+        <div className="relative overflow-hidden rounded-2xl bg-muted">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/swivt-feast.png"
+            alt="Jollof rice, grilled chicken, salads and flatbreads on a shared table"
+            className="aspect-[5/4] w-full object-cover lg:aspect-[6/5]"
+          />
+          <div className="absolute bottom-4 left-4 flex items-center gap-3 rounded-xl bg-background/95 px-4 py-3 shadow-[0_8px_24px_rgba(28,26,23,0.12)]">
+            <Clock3 className="size-4 text-muted-foreground" strokeWidth={1.5} />
+            <span className="flex flex-col leading-tight">
+              <span className="text-xs text-muted-foreground">Average delivery this week</span>
+              <span className="text-sm font-medium tabular-nums">24 min</span>
+            </span>
           </div>
         </div>
       </section>
@@ -488,93 +403,96 @@ function CustomerHome({
                   <br />
                   {item.address}
                 </span>
-                {commerce.location === item.address ? <Check size={17} /> : <MapPin size={17} />}
+                {commerce.location === item.address ? (
+                  <Check size={16} strokeWidth={1.5} />
+                ) : (
+                  <MapPin size={16} strokeWidth={1.5} />
+                )}
               </button>
             ))}
           </div>
         </Dialog>
       )}
 
-      <section className="content-shell">
-        <div className="category-row">
+      <div className="mx-auto flex max-w-[1320px] flex-col gap-12 px-6 lg:px-8">
+        <div className="-mx-6 flex gap-2 overflow-x-auto px-6 lg:mx-0 lg:px-0" role="tablist" aria-label="Cuisine">
           {categories.map((item) => (
-            <button
+            <Button
               key={item}
+              role="tab"
+              aria-selected={category === item}
+              variant={category === item ? "default" : "outline"}
+              className="h-9 shrink-0 rounded-full px-4 font-normal"
               onClick={() => setCategory(item)}
-              className={category === item ? "active" : ""}
             >
               {item}
-            </button>
+            </Button>
           ))}
         </div>
 
-        <div className="section-heading">
-          <div>
-            <span className="section-kicker">CURATED FOR YOU</span>
-            <h2>Popular around Lilongwe</h2>
+        <section className="flex flex-col gap-5">
+          <SectionHead title="Popular around Lilongwe" action="See all" onAction={() => setPage("explore")} />
+          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+            {categoryRestaurants.map((item) => (
+              <RestaurantCard key={item.name} item={item} onOpen={() => setPage("restaurant")} />
+            ))}
           </div>
-          <button onClick={() => setPage("explore")}>
-            See all <ArrowRight size={17} />
-          </button>
-        </div>
-        <div className="restaurant-grid">
-          {categoryRestaurants.map((item) => (
-            <RestaurantCard key={item.name} item={item} onOpen={() => setPage("restaurant")} />
-          ))}
-        </div>
-        {!categoryRestaurants.length && (
-          <div className="module-empty">
-            <UtensilsCrossed size={25} />
-            <p>No {category.toLowerCase()} restaurants in this demo area yet.</p>
-            <button onClick={() => setCategory("All")}>Show all restaurants</button>
-          </div>
-        )}
+          {!categoryRestaurants.length && (
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border p-8">
+              <UtensilsCrossed className="size-5 text-muted-foreground" strokeWidth={1.5} />
+              <p className="text-sm text-muted-foreground">
+                No {category.toLowerCase()} restaurants deliver to this area yet
+              </p>
+              <Button variant="outline" onClick={() => setCategory("All")}>
+                Show all restaurants
+              </Button>
+            </div>
+          )}
+        </section>
 
-        <div className="offer-banner">
-          <div>
-            <span className="offer-label">SWIVT WEEK</span>
-            <h2>
-              Good lunch.
-              <br />
-              Better price.
-            </h2>
-            <p>Save 20% on selected lunch spots all week.</p>
-            <button onClick={() => setPage("offers")}>
-              Explore offers <ArrowRight size={17} />
-            </button>
+        <section className="flex flex-col items-start justify-between gap-6 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center lg:px-8 lg:py-7">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-muted-foreground">SWIVT week · until Friday</p>
+            <h2 className="text-2xl font-medium">20% off lunch at selected kitchens</h2>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              Add code <Ticket>SWIVTLUNCH</Ticket> at checkout before 3 PM
+            </p>
           </div>
-          <div className="offer-orbit">
-            <span>
-              20%<small>OFF</small>
-            </span>
-          </div>
-        </div>
+          <Button variant="outline" className="h-10 gap-1.5 px-4" onClick={() => setPage("offers")}>
+            See all offers
+            <ArrowRight className="size-4" strokeWidth={1.5} />
+          </Button>
+        </section>
 
-        <div className="section-heading meals-heading">
-          <div>
-            <span className="section-kicker">QUICK PICKS</span>
-            <h2>What are you craving?</h2>
+        <section className="flex flex-col gap-5">
+          <SectionHead title="Quick picks" action="Browse menu" onAction={() => setPage("restaurant")} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {meals.map((meal) => (
+              <article
+                className="grid grid-cols-[96px_1fr_auto] items-center gap-4 rounded-xl border border-border bg-card p-3"
+                key={meal.name}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={meal.image} alt="" className="size-24 rounded-lg object-cover" />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{meal.place}</span>
+                  <h3 className="text-[15px] leading-5 font-medium">{meal.name}</h3>
+                  <span className="text-sm tabular-nums">MWK {meal.price.toLocaleString()}</span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="icon-lg"
+                  className="rounded-lg"
+                  onClick={() => addToCart(meal)}
+                  aria-label={`Add ${meal.name}`}
+                >
+                  <Plus className="size-4" strokeWidth={1.5} />
+                </Button>
+              </article>
+            ))}
           </div>
-          <button onClick={() => setPage("restaurant")}>
-            Browse menu <ArrowRight size={17} />
-          </button>
-        </div>
-        <div className="meal-grid">
-          {meals.map((meal) => (
-            <article className="meal-card" key={meal.name}>
-              <img src={meal.image} alt="" />
-              <div>
-                <small>{meal.place}</small>
-                <h3>{meal.name}</h3>
-                <b>MWK {meal.price.toLocaleString()}</b>
-              </div>
-              <button onClick={() => addToCart(meal)} aria-label={`Customize ${meal.name}`}>
-                <Plus size={19} />
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }
@@ -700,7 +618,7 @@ function CustomerSubPage({
           </aside>
           <section className="menu-list">
             <PageIntro
-              kicker="MOST LOVED"
+              kicker="Most loved"
               title={menuCategory === "Popular" ? "Popular dishes" : menuCategory}
               copy={`Freshly prepared favourites from the ${restaurant.name} kitchen.`}
             />
@@ -746,11 +664,11 @@ function CustomerSubPage({
           <ChevronRight size={17} /> {isCheckout ? "Back to cart" : "Continue browsing"}
         </button>
         <PageIntro
-          kicker={isCheckout ? "ONE LAST STEP" : "YOUR ORDER"}
+          kicker={isCheckout ? "One last step" : "Your order"}
           title={isCheckout ? "Checkout" : "Your cart"}
           copy={
             isCheckout
-              ? "Confirm where and how you’d like your order delivered."
+              ? "Confirm where and how you’d like your order delivered"
               : "Your favourite dishes, with every detail just right."
           }
         />
@@ -786,7 +704,7 @@ function CustomerSubPage({
                   />
                   <label className="instruction-box">
                     <span>Delivery instructions</span>
-                    <textarea placeholder="Gate code, landmark or special instructions..." />
+                    <textarea placeholder="Gate code, landmark or special instructions" />
                   </label>
                 </>
               ) : (
@@ -883,7 +801,7 @@ function CustomerSubPage({
             <Bike size={18} />
           </div>
           <div className="eta-card">
-            <small>ESTIMATED ARRIVAL</small>
+            <small>Estimated arrival</small>
             <strong>12:42 PM</strong>
             <span>18 minutes away</span>
           </div>
@@ -892,7 +810,7 @@ function CustomerSubPage({
           <button className="back-link" onClick={() => setPage("orders")}>
             <ChevronRight size={17} /> All orders
           </button>
-          <span className="status-pill">ON THE WAY</span>
+          <span className="status-pill">On the way</span>
           <h1>Your order is moving</h1>
           <p>Chikondi has collected your food and is heading to Area 10.</p>
           <div className="progress-list">
@@ -926,7 +844,7 @@ function CustomerSubPage({
           <p className="demo-caption">Sample delivery · The map does not show live locations.</p>
           {contact && <DeliveryContact mode={contact} close={() => setContact("")} />}
           <div className="delivery-code">
-            <small>DELIVERY CODE</small>
+            <small>Delivery code</small>
             <strong>8 4 1 6</strong>
             <p>Share this code with your rider when your order arrives.</p>
           </div>
@@ -942,27 +860,27 @@ function CustomerSubPage({
 
   const pageContent = {
     explore: [
-      "DISCOVER",
+      "Discover",
       "Explore Lilongwe",
       "Find your next favourite from restaurants delivering near you.",
     ],
     orders: [
-      "ORDER HISTORY",
+      "Order history",
       "Your orders",
       "Track active deliveries or bring back an old favourite.",
     ],
     offers: [
-      "SAVE MORE",
+      "Save more",
       "Offers made for you",
       "Fresh promotions from restaurants you already love.",
     ],
     saved: [
-      "YOUR COLLECTION",
+      "Your collection",
       "Saved favourites",
       "Your shortcuts to memorable meals and trusted restaurants.",
     ],
     profile: [
-      "YOUR ACCOUNT",
+      "Your account",
       "Profile & preferences",
       "Manage delivery details, payments, rewards and support.",
     ],
@@ -1013,7 +931,7 @@ function CustomerSubPage({
           </div>
           {discoveryView === "map" && (
             <div className="discovery-map">
-              <span className="map-city">LILONGWE</span>
+              <span className="map-city">Lilongwe</span>
               {visibleRestaurants.map((item, i) => (
                 <button
                   key={item.name}
@@ -1072,7 +990,7 @@ function CustomerSubPage({
               <PackageCheck size={28} />
             </div>
             <div>
-              <span className="status-pill">ON THE WAY</span>
+              <span className="status-pill">On the way</span>
               <h3>{commerce.lastOrder?.restaurant || "Basil & Bloom"}</h3>
               <p>
                 {commerce.lastOrder
@@ -1111,7 +1029,7 @@ function CustomerSubPage({
             ["MWK 5,000 off", "WELCOME5", "#272422"],
           ].map(([title, code, color]) => (
             <article style={{ background: color }} key={title}>
-              <span>LIMITED OFFER</span>
+              <span>Limited offer</span>
               <h2>{title}</h2>
               <p>
                 Use code <b>{code}</b> at checkout.
@@ -1135,7 +1053,7 @@ function CustomerSubPage({
       {page === "saved" && !commerce.saved.length && (
         <div className="empty-state">
           <Heart size={36} />
-          <h2>Keep your favourites close.</h2>
+          <h2>Keep your favourites close</h2>
           <p>Tap the heart on a restaurant to save it here.</p>
           <button onClick={() => setPage("explore")}>Discover restaurants</button>
         </div>
@@ -1297,27 +1215,27 @@ const dashboardData: Record<
 > = {
   restaurant: {
     metrics: [
-      ["MWK 842k", "Today’s revenue", "+12.4%"],
-      ["48", "Orders today", "+8.2%"],
-      ["22 min", "Avg. prep time", "-3 min"],
-      ["4.8", "Customer rating", "+0.2"],
+      ["MWK 842k", "Revenue today", "+12.4% vs last Tuesday"],
+      ["48", "Orders today", "+8.2% vs last Tuesday"],
+      ["22 min", "Avg. prep time", "-3 min vs last week"],
+      ["4.8", "Customer rating", "+0.2 vs last month"],
     ],
     title: "Order activity",
     action: "Manage orders",
   },
   admin: {
     metrics: [
-      ["2,841", "Orders today", "+18.3%"],
-      ["MWK 48.2m", "Platform volume", "+11.2%"],
-      ["264", "Active riders", "+6.8%"],
-      ["96.8%", "On-time delivery", "+1.4%"],
+      ["2,841", "Orders today", "+18.3% vs last Tuesday"],
+      ["MWK 48.2m", "Platform volume", "+11.2% vs last week"],
+      ["264", "Riders online", "+6.8% vs last Tuesday"],
+      ["96.8%", "On-time delivery", "+1.4 pts vs last week"],
     ],
     title: "Marketplace activity",
     action: "Open live ops",
   },
   institution: {
     metrics: [
-      ["84", "Meals this week", "+12"],
+      ["84", "Meals this week", "+12 vs last week"],
       ["MWK 1.28m", "June spend", "68% budget"],
       ["4", "Active schedules", "On track"],
       ["126", "Team members", "+8"],
@@ -1327,9 +1245,96 @@ const dashboardData: Record<
   },
 };
 
-function Dashboard({ type }: { type: "restaurant" | "admin" | "institution" }) {
+const activity: Record<string, { labels: string[]; values: number[]; current: number; note: string }> = {
+  Today: {
+    labels: ["8", "9", "10", "11", "12", "13", "14", "15"],
+    values: [2, 3, 5, 9, 12, 7, 4, 6],
+    current: 7,
+    note: "Orders per hour, 8 AM to now",
+  },
+  "This week": {
+    labels: ["Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"],
+    values: [52, 47, 58, 71, 83, 64, 48],
+    current: 6,
+    note: "Orders per day, last 7 days",
+  },
+  "This month": {
+    labels: ["1–7 Jun", "8–14 Jun", "15–18 Jun"],
+    values: [338, 362, 191],
+    current: 2,
+    note: "Orders per week, June so far",
+  },
+};
+const activityScale = { restaurant: 1, admin: 58, institution: 0.4 } as const;
+
+function ActivityChart({
+  type,
+  period,
+}: {
+  type: "restaurant" | "admin" | "institution";
+  period: string;
+}) {
+  const data = activity[period];
+  const values = data.values.map((v) => Math.max(1, Math.round(v * activityScale[type])));
+  const max = Math.max(...values);
+  const step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max / step / 2) * step * 2 || 10;
+  const ticks = [top, top / 2, 0];
+  return (
+    <div className="grid grid-cols-[auto_1fr] gap-x-3">
+      <div className="flex h-56 flex-col justify-between pb-0 text-right font-mono text-xs text-muted-foreground tabular-nums">
+        {ticks.map((t) => (
+          <span key={t} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">
+            {t.toLocaleString()}
+          </span>
+        ))}
+      </div>
+      <div className="relative h-56 border-b border-border">
+        <div className="absolute inset-x-0 top-0 border-t border-dashed border-border" />
+        <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
+        <div className="relative flex h-full items-end gap-[6%] px-[3%]">
+          {values.map((v, i) => (
+            <div key={i} className="group relative flex h-full flex-1 items-end">
+              <span
+                className={cn(
+                  "block w-full rounded-t-[3px] transition-colors duration-150",
+                  i === data.current ? "bg-brand" : "bg-[#d9d5ce] group-hover:bg-[#c4bfb6]",
+                )}
+                style={{ height: `${(v / top) * 100}%` }}
+              />
+              <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 font-mono text-xs text-foreground tabular-nums opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                {v.toLocaleString()}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <span />
+      <div className="flex gap-[6%] px-[3%] pt-2">
+        {data.labels.map((label, i) => (
+          <span
+            key={label}
+            className={cn(
+              "flex-1 text-center font-mono text-xs",
+              i === data.current ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({
+  type,
+  setWorkspace,
+}: {
+  type: "restaurant" | "admin" | "institution";
+  setWorkspace: (v: Workspace) => void;
+}) {
   const data = dashboardData[type];
-  const baseBars = [34, 48, 43, 64, 58, 79, 72, 88, 68, 84, 92, 78];
   const route = useDemoRoute();
   const knownModules = [
     "Overview",
@@ -1347,170 +1352,165 @@ function Dashboard({ type }: { type: "restaurant" | "admin" | "institution" }) {
   const active = knownModules.includes(route.section) ? route.section : "Overview";
   const setActive = (section: string) => route.navigate(type, "home", section);
   const [period, setPeriod] = useState("This week");
-  const bars = baseBars.map((height, index) =>
-    period === "Today"
-      ? Math.max(15, height - (index % 3) * 12)
-      : period === "This month"
-        ? Math.min(96, height + (index % 4) * 6)
-        : height,
-  );
-  const [showPeriods, setShowPeriods] = useState(false);
   const defaultAction =
     type === "restaurant" ? "Orders" : type === "admin" ? "Live orders" : "Group orders";
+  const live: [string, string, string][] =
+    type === "institution"
+      ? [
+          ["12:30", "Team lunch · 42 meals", "Confirmed"],
+          ["13:15", "Client meeting · 12 meals", "Awaiting approval"],
+          ["18:00", "Friday social · 68 meals", "Confirmed"],
+        ]
+      : [
+          ["12:30", "SW-2841", "Out for delivery"],
+          ["13:15", "SW-2840", "Preparing"],
+          ["13:20", "SW-2839", "Ready for pickup"],
+        ];
   return (
-    <div className="dashboard-page">
-      <DashboardSide type={type} active={active} setActive={setActive} />
-      <main className="dash-main">
-        <div className="dash-top">
-          <div>
-            <span className="section-kicker">{workspaceCopy[type].eyebrow}</span>
-            <h1>{active === "Overview" ? workspaceCopy[type].title : active}</h1>
-            <p>
-              {active === "Overview"
-                ? workspaceCopy[type].subtitle
-                : `Manage ${active.toLowerCase()} across your ${type} workspace.`}
-            </p>
+    <SidebarProvider className="min-h-svh">
+      <DashboardSide type={type} active={active} setActive={setActive} setWorkspace={setWorkspace} />
+      <SidebarInset className="bg-background">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm md:hidden">
+          <SidebarTrigger />
+          <Mark />
+        </header>
+        <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-6 py-8 lg:px-8">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm text-muted-foreground">{workspaceCopy[type].eyebrow}</p>
+              <h1 className="text-[28px] leading-tight font-medium">
+                {active === "Overview" ? workspaceCopy[type].title : active}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {active === "Overview"
+                  ? workspaceCopy[type].subtitle
+                  : `Manage ${active.toLowerCase()} across your ${type === "admin" ? "platform" : type} workspace`}
+              </p>
+            </div>
+            <Button className="h-10 gap-1.5 px-4" onClick={() => setActive(defaultAction)}>
+              <Plus className="size-4" strokeWidth={1.5} />
+              {data.action}
+            </Button>
           </div>
-          <button className="primary-action" onClick={() => setActive(defaultAction)}>
-            <Plus size={18} /> {data.action}
-          </button>
-        </div>
-        {active !== "Overview" ? (
-          operationsPages.includes(active) || (active === "Settings" && type === "admin") ? (
-            <Suspense
-              fallback={
-                <div className="page-loading">
-                  <span />
-                  <p>Opening workspace…</p>
-                </div>
-              }
-            >
-              <OperationsPage key={`${type}-${active}`} mode={type} page={active} />
-            </Suspense>
-          ) : ["Settings", "Analytics", "Meal plans"].includes(active) ? (
-            <WorkspaceSecondary key={`${type}-${active}`} type={type} page={active} />
+          {active !== "Overview" ? (
+            operationsPages.includes(active) || (active === "Settings" && type === "admin") ? (
+              <Suspense
+                fallback={
+                  <div className="page-loading">
+                    <span />
+                    <p>Opening {active.toLowerCase()}</p>
+                  </div>
+                }
+              >
+                <OperationsPage key={`${type}-${active}`} mode={type} page={active} />
+              </Suspense>
+            ) : ["Settings", "Analytics", "Meal plans"].includes(active) ? (
+              <WorkspaceSecondary key={`${type}-${active}`} type={type} page={active} />
+            ) : (
+              <DashboardModule key={`${type}-${active}`} type={type} active={active} />
+            )
           ) : (
-            <DashboardModule key={`${type}-${active}`} type={type} active={active} />
-          )
-        ) : (
-          <>
-            <div className="metric-grid">
-              {data.metrics.map(([value, label, trend], i) => (
-                <div className="metric" key={label}>
-                  <div className={`metric-icon m${i}`}>
-                    <TrendingUp size={19} />
-                  </div>
-                  <small>{label}</small>
-                  <strong>{value}</strong>
-                  <span>{trend}</span>
-                </div>
-              ))}
-            </div>
-            <div className="dash-grid">
-              <section className="chart-card">
-                <div className="panel-heading">
-                  <div>
-                    <h2>{data.title}</h2>
-                    <p>{period} · Sample activity</p>
-                  </div>
-                  <button onClick={() => setShowPeriods(!showPeriods)} className="period-button">
-                    {period} <ChevronDown size={15} />
-                  </button>
-                  {showPeriods && (
-                    <div className="period-menu">
-                      {["Today", "This week", "This month"].map((item) => (
-                        <button
-                          key={item}
-                          onClick={() => {
-                            setPeriod(item);
-                            setShowPeriods(false);
-                          }}
+            <>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {data.metrics.map(([value, label, trend]) => {
+                  const down = trend.startsWith("-");
+                  const good = type === "restaurant" && label.startsWith("Avg.") ? down : !down;
+                  return (
+                    <Card key={label} className="gap-0 rounded-xl py-5 shadow-none ring-1 ring-border">
+                      <CardContent className="flex flex-col gap-2 px-5">
+                        <span className="text-[13px] text-muted-foreground">{label}</span>
+                        <span className="text-[28px] leading-none font-medium tabular-nums">{value}</span>
+                        <span
+                          className={cn(
+                            "text-xs tabular-nums",
+                            /^[+-]/.test(trend) ? (good ? "text-[#15803d]" : "text-destructive") : "text-muted-foreground",
+                          )}
                         >
-                          {item}
-                        </button>
-                      ))}
+                          {trend}
+                        </span>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <Card className="gap-6 rounded-xl py-6 shadow-none ring-1 ring-border">
+                  <CardHeader className="flex flex-row items-start justify-between gap-4 px-6">
+                    <div className="flex flex-col gap-1">
+                      <CardTitle className="text-base font-medium">{data.title}</CardTitle>
+                      <CardDescription>
+                        {type === "institution"
+                          ? activity[period].note.replace("Orders", "Meals")
+                          : activity[period].note}
+                      </CardDescription>
                     </div>
-                  )}
-                </div>
-                <div className="chart">
-                  <div className="chart-y">
-                    <span>120</span>
-                    <span>80</span>
-                    <span>40</span>
-                    <span>0</span>
-                  </div>
-                  <div className="bars">
-                    {bars.map((h, i) => (
-                      <div key={i}>
-                        <span style={{ height: `${h}%` }} className={i === 10 ? "peak" : ""} />
-                      </div>
+                    <Tabs value={period} onValueChange={(v) => setPeriod(v as string)}>
+                      <TabsList>
+                        {["Today", "This week", "This month"].map((p) => (
+                          <TabsTrigger key={p} value={p} className="px-2.5 text-xs">
+                            {p === "This week" ? "7 days" : p === "This month" ? "Month" : p}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                    </Tabs>
+                  </CardHeader>
+                  <CardContent className="px-6">
+                    <ActivityChart type={type} period={period} />
+                  </CardContent>
+                </Card>
+                <Card className="gap-4 rounded-xl py-6 shadow-none ring-1 ring-border">
+                  <CardHeader className="flex flex-row items-start justify-between px-6">
+                    <div className="flex flex-col gap-1">
+                      <CardTitle className="text-base font-medium">
+                        {type === "institution" ? "Today’s deliveries" : "In the kitchen now"}
+                      </CardTitle>
+                      <CardDescription>
+                        {type === "restaurant"
+                          ? "8 orders in progress"
+                          : type === "admin"
+                            ? "2,841 orders across Malawi today"
+                            : "3 scheduled · 122 meals"}
+                      </CardDescription>
+                    </div>
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="size-1.5 rounded-full bg-[#16a34a]" />
+                      Live
+                    </span>
+                  </CardHeader>
+                  <CardContent className="flex flex-col px-3">
+                    {live.map(([time, ref, status]) => (
+                      <button
+                        key={ref}
+                        onClick={() => setActive(defaultAction)}
+                        className="grid h-14 grid-cols-[1fr_auto] items-center gap-3 rounded-lg px-3 text-left transition-colors duration-150 hover:bg-muted"
+                      >
+                        <span className="flex flex-col gap-0.5">
+                          {type === "institution" ? (
+                            <span className="text-sm">{ref}</span>
+                          ) : (
+                            <Ticket className="w-fit">{ref}</Ticket>
+                          )}
+                          <span className="text-xs text-muted-foreground">{status}</span>
+                        </span>
+                        <span className="font-mono text-xs text-muted-foreground tabular-nums">{time}</span>
+                      </button>
                     ))}
-                  </div>
-                </div>
-                <div className="chart-labels">
-                  {(period === "Today"
-                    ? ["8 AM", "12 PM", "4 PM", "8 PM"]
-                    : period === "This month"
-                      ? ["Week 1", "Week 2", "Week 3", "Week 4"]
-                      : ["Mon", "Wed", "Fri", "Sun"]
-                  ).map((label) => (
-                    <span key={label}>{label}</span>
-                  ))}
-                </div>
-              </section>
-              <section className="live-card">
-                <div className="panel-heading">
-                  <div>
-                    <h2>{type === "institution" ? "Upcoming" : "Live now"}</h2>
-                    <p>
-                      {type === "restaurant"
-                        ? "8 orders in progress"
-                        : type === "admin"
-                          ? "Platform pulse"
-                          : "Next 7 days"}
-                    </p>
-                  </div>
-                  <span className="live-dot">LIVE</span>
-                </div>
-                {[
-                  [
-                    "12:30",
-                    type === "institution" ? "Team lunch · 42 meals" : "Order #SW-2841",
-                    "In progress",
-                  ],
-                  [
-                    "13:15",
-                    type === "institution" ? "Client meeting · 12 meals" : "Order #SW-2840",
-                    "Preparing",
-                  ],
-                  [
-                    "18:00",
-                    type === "institution" ? "Friday social · 68 meals" : "Order #SW-2839",
-                    "Ready",
-                  ],
-                ].map((row) => (
-                  <button
-                    className="order-row"
-                    key={row[1]}
-                    onClick={() => setActive(defaultAction)}
-                  >
-                    <span>{row[0]}</span>
-                    <div>
-                      <b>{row[1]}</b>
-                      <small>{row[2]}</small>
-                    </div>
-                    <ChevronRight size={17} />
-                  </button>
-                ))}
-                <button className="full-link" onClick={() => setActive(defaultAction)}>
-                  View all activity <ArrowRight size={16} />
-                </button>
-              </section>
-            </div>
-          </>
-        )}
-      </main>
-    </div>
+                    <Button
+                      variant="ghost"
+                      className="mt-2 justify-start gap-1.5 px-3 text-muted-foreground"
+                      onClick={() => setActive(defaultAction)}
+                    >
+                      View all {type === "institution" ? "deliveries" : "orders"}
+                      <ArrowRight className="size-4" strokeWidth={1.5} />
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
 
@@ -1598,7 +1598,7 @@ function DashboardModule({
               setQuery(event.target.value);
               setPageNumber(1);
             }}
-            placeholder={`Search ${active.toLowerCase()}...`}
+            placeholder={`Search ${active.toLowerCase()}`}
           />
         </label>
         <div>
@@ -1754,102 +1754,94 @@ function DashboardSide({
   type,
   active,
   setActive,
+  setWorkspace,
 }: {
   type: "restaurant" | "admin" | "institution";
   active: string;
   setActive: (v: string) => void;
+  setWorkspace: (v: Workspace) => void;
 }) {
-  const links =
+  const groups: [string, [LucideIcon, string][]][] =
     type === "restaurant"
       ? [
-          [LayoutDashboard, "Overview"],
-          [ShoppingBag, "Orders"],
-          [UtensilsCrossed, "Menu"],
-          [BarChart3, "Analytics"],
-          [WalletCards, "Payouts"],
-          [UsersRound, "Team"],
-          [Store, "Branches"],
-          [Zap, "Promotions"],
-          [Star, "Reviews"],
-          [PackageCheck, "Reports"],
-          [Settings, "Settings"],
+          ["Kitchen", [[LayoutDashboard, "Overview"], [ShoppingBag, "Orders"], [UtensilsCrossed, "Menu"], [Star, "Reviews"]]],
+          ["Business", [[BarChart3, "Analytics"], [WalletCards, "Payouts"], [Zap, "Promotions"], [PackageCheck, "Reports"]]],
+          ["Team", [[UsersRound, "Team"], [Store, "Branches"]]],
         ]
       : type === "admin"
         ? [
-            [LayoutDashboard, "Overview"],
-            [ShoppingBag, "Live orders"],
-            [UsersRound, "Customers"],
-            [Store, "Restaurants"],
-            [Bike, "Riders"],
-            [CircleDollarSign, "Finance"],
-            [PackageCheck, "Verification"],
-            [CreditCard, "Refunds"],
-            [MessageCircle, "Complaints"],
-            [MapPin, "Delivery zones"],
-            [UsersRound, "Institutions"],
-            [UtensilsCrossed, "Catering partners"],
-            [Store, "Suppliers"],
-            [ShieldCheck, "Permissions"],
-            [BarChart3, "Reports"],
-            [Clock3, "Audit logs"],
-            [Zap, "Integrations"],
-            [Settings, "Settings"],
+            ["Marketplace", [[LayoutDashboard, "Overview"], [ShoppingBag, "Live orders"], [UsersRound, "Customers"], [Store, "Restaurants"], [Bike, "Riders"]]],
+            ["Money", [[CircleDollarSign, "Finance"], [CreditCard, "Refunds"]]],
+            ["Trust", [[PackageCheck, "Verification"], [MessageCircle, "Complaints"], [ShieldCheck, "Permissions"], [Clock3, "Audit logs"]]],
+            ["Network", [[MapPin, "Delivery zones"], [UsersRound, "Institutions"], [UtensilsCrossed, "Catering partners"], [Store, "Suppliers"], [Zap, "Integrations"], [BarChart3, "Reports"]]],
           ]
         : [
-            [LayoutDashboard, "Overview"],
-            [CalendarDays, "Meal plans"],
-            [ShoppingBag, "Orders"],
-            [UsersRound, "Members"],
-            [CreditCard, "Billing"],
-            [UsersRound, "Group orders"],
-            [MapPin, "Locations"],
-            [BarChart3, "Reports"],
-            [Settings, "Settings"],
+            ["Meals", [[LayoutDashboard, "Overview"], [CalendarDays, "Meal plans"], [ShoppingBag, "Orders"], [UsersRound, "Group orders"]]],
+            ["Company", [[UsersRound, "Members"], [CreditCard, "Billing"], [MapPin, "Locations"], [BarChart3, "Reports"]]],
           ];
+  const place = type === "restaurant" ? "Area 10 branch" : type === "admin" ? "Operations HQ" : "Corporate plan";
   return (
-    <aside className="dash-side">
-      <Mark />
-      <div className="side-workspace">
-        <span>{type === "restaurant" ? "BB" : type === "admin" ? "SO" : "AM"}</span>
-        <div>
-          <small>{workspaceCopy[type].eyebrow}</small>
-          <b>
-            {type === "restaurant"
-              ? "Area 10 branch"
-              : type === "admin"
-                ? "Operations HQ"
-                : "Corporate plan"}
-          </b>
+    <Sidebar collapsible="offcanvas" className="border-r border-sidebar-border">
+      <SidebarHeader className="gap-3 px-3 pt-4">
+        <div className="flex h-8 items-center px-2">
+          <Mark />
         </div>
-        <ChevronDown size={15} />
-      </div>
-      <nav>
-        {links.map(([Icon, label], i) => (
-          <button
-            key={label as string}
-            className={active === label ? "active" : ""}
-            onClick={() => setActive(label as string)}
-          >
-            <Icon size={19} />
-            {label as string}
-            {label === "Live orders" && <span>24</span>}
-          </button>
+        <WorkspaceSwitcher
+          workspace={type}
+          setWorkspace={setWorkspace}
+          align="start"
+          className="w-full bg-sidebar"
+        />
+        <p className="px-2 text-xs text-muted-foreground">{place}</p>
+      </SidebarHeader>
+      <SidebarContent className="px-1">
+        {groups.map(([label, links]) => (
+          <SidebarGroup key={label} className="py-1">
+            <SidebarGroupLabel className="text-xs font-normal text-muted-foreground">{label}</SidebarGroupLabel>
+            <SidebarMenu className="gap-0.5">
+              {links.map(([Icon, item]) => (
+                <SidebarMenuItem key={item}>
+                  <SidebarMenuButton
+                    isActive={active === item}
+                    onClick={() => setActive(item)}
+                    className="h-8 gap-2.5 text-[13px] data-active:bg-sidebar-accent data-active:font-medium"
+                  >
+                    <Icon className="size-4 text-muted-foreground" strokeWidth={1.5} />
+                    <span>{item}</span>
+                  </SidebarMenuButton>
+                  {item === "Live orders" && (
+                    <SidebarMenuBadge className="font-mono text-xs font-normal text-muted-foreground">24</SidebarMenuBadge>
+                  )}
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
         ))}
-      </nav>
-      <div className="side-bottom">
-        <button onClick={() => setActive("Settings")}>
-          <Settings size={19} /> Settings
-        </button>
-        <div className="side-profile">
-          <span>TM</span>
-          <div>
-            <b>Thandi Moyo</b>
-            <small>Workspace admin</small>
-          </div>
-          <Menu size={17} />
+      </SidebarContent>
+      <SidebarFooter className="gap-1 border-t border-sidebar-border px-3 py-3">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={active === "Settings"}
+              onClick={() => setActive("Settings")}
+              className="h-8 gap-2.5 text-[13px]"
+            >
+              <Settings className="size-4 text-muted-foreground" strokeWidth={1.5} />
+              <span>Settings</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <div className="flex items-center gap-2.5 px-2 pt-2">
+          <Avatar className="size-8">
+            <AvatarFallback className="bg-secondary text-xs font-medium text-foreground">TM</AvatarFallback>
+          </Avatar>
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-[13px] font-medium">Thandi Moyo</span>
+            <span className="truncate text-xs text-muted-foreground">Workspace admin</span>
+          </span>
         </div>
-      </div>
-    </aside>
+      </SidebarFooter>
+    </Sidebar>
   );
 }
 
@@ -1896,7 +1888,7 @@ function RiderView() {
             <div className="rider-greeting">
               <div>
                 <span>{workspaceCopy.rider.eyebrow}</span>
-                <h1>Moni, Chikondi</h1>
+                <h1>Chikondi M.</h1>
               </div>
               <button
                 onClick={() => setOnline(!online)}
@@ -1922,7 +1914,7 @@ function RiderView() {
               <div className="sheet-handle" />
               <div className="earnings-head">
                 <div>
-                  <small>TODAY’S EARNINGS</small>
+                  <small>Today’s earnings</small>
                   <strong>MWK 28,400</strong>
                 </div>
                 <span>
@@ -1977,7 +1969,7 @@ function RiderView() {
                   <>
                     <div className="request-top">
                       <span>
-                        <Zap size={15} fill="currentColor" /> NEW REQUEST
+                        <Zap size={15} fill="currentColor" /> New request
                       </span>
                       <b>00:24</b>
                     </div>
@@ -2065,15 +2057,11 @@ function CateringView() {
         <>
           <section className="catering-hero">
             <div>
-              <span className="section-kicker">SWIVT GATHER</span>
-              <h1>
-                Good food brings
-                <br />
-                people <em>together.</em>
-              </h1>
+              <span className="section-kicker">SWIVT Gather</span>
+              <h1>Caterers for your next gathering, from 10 guests to 1,000</h1>
               <p>
-                From intimate dinners to milestone celebrations, discover trusted caterers who make
-                every gathering effortless.
+                Compare menus from verified Lilongwe caterers, request a quote and confirm the
+                booking in one place.
               </p>
               <form
                 className="event-search"
@@ -2085,7 +2073,7 @@ function CateringView() {
                 <label>
                   <CalendarDays size={19} />
                   <span>
-                    <small>EVENT DATE</small>
+                    <small>Event date</small>
                     <input
                       aria-label="Event date"
                       type="date"
@@ -2099,7 +2087,7 @@ function CateringView() {
                 <label>
                   <UsersRound size={19} />
                   <span>
-                    <small>GUESTS</small>
+                    <small>Guests</small>
                     <input
                       aria-label="Guest count"
                       type="number"
@@ -2128,7 +2116,7 @@ function CateringView() {
           <section className="content-shell catering-content">
             <div className="section-heading">
               <div>
-                <span className="section-kicker">HANDPICKED</span>
+                <span className="section-kicker">Handpicked</span>
                 <h2>Designed for your occasion</h2>
               </div>
             </div>
@@ -2139,7 +2127,7 @@ function CateringView() {
                 ["Intimate gatherings", "Beautiful food for smaller tables"],
               ].map((x, i) => (
                 <article key={x[0]} className={`occasion o${i}`}>
-                  <span>0{i + 1}</span>
+                  <span className="font-mono">0{i + 1}</span>
                   <div>
                     <h3>{x[0]}</h3>
                     <p>{x[1]}</p>
@@ -2160,7 +2148,7 @@ function CateringView() {
                   <article key={item.name}>
                     <img src={item.image} alt="" />
                     <div>
-                      <small>VERIFIED CATERER</small>
+                      <small>Verified caterer</small>
                       <h3>{item.name} Events</h3>
                       <p>From MWK 18,500 per guest · 30–250 guests</p>
                       <span>
@@ -2213,81 +2201,6 @@ function BottomNav({ page, setPage }: { page: CustomerPage; setPage: (v: Custome
   );
 }
 
-function UtilityPanel({
-  type,
-  close,
-  goProfile,
-  goPage,
-}: {
-  type: "notifications" | "profile";
-  close: () => void;
-  goProfile: (section?: string) => void;
-  goPage: (page: CustomerPage) => void;
-}) {
-  return (
-    <div className="panel-backdrop" onClick={close}>
-      <aside className="utility-panel" onClick={(event) => event.stopPropagation()}>
-        <div className="utility-head">
-          <div>
-            <span className="section-kicker">
-              {type === "notifications" ? "LATEST UPDATES" : "PERSONAL ACCOUNT"}
-            </span>
-            <h2>{type === "notifications" ? "Notifications" : "Thandi Moyo"}</h2>
-          </div>
-          <button onClick={close}>
-            <X size={20} />
-          </button>
-        </div>
-        {type === "notifications" ? (
-          <div className="notification-list">
-            {[
-              [PackageCheck, "Your order is on the way", "Chikondi is 18 minutes away.", "Now"],
-              [Zap, "20% off lunch today", "Use SWIVTLUNCH before 3 PM.", "1h"],
-              [Star, "You earned 120 points", "Your rewards balance is now 2,840.", "Yesterday"],
-            ].map(([Icon, title, text, time], index) => (
-              <button
-                key={title as string}
-                onClick={() =>
-                  index === 0
-                    ? goPage("tracking")
-                    : index === 1
-                      ? goPage("offers")
-                      : goProfile("SWIVT rewards")
-                }
-              >
-                <span>
-                  <Icon size={18} />
-                </span>
-                <div>
-                  <b>{title as string}</b>
-                  <p>{text as string}</p>
-                </div>
-                <small>{time as string}</small>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="profile-panel">
-            <div className="large-avatar">TM</div>
-            <h3>Thandi Moyo</h3>
-            <p>thandi@swivt.mw · +265 991 234 567</p>
-            <button onClick={() => goProfile()}>
-              Manage account <ArrowRight size={16} />
-            </button>
-            <button onClick={() => goProfile("SWIVT rewards")}>
-              SWIVT rewards <b>2,840 pts</b>
-            </button>
-            <button onClick={() => goProfile("Help & support")}>
-              Help & support <ChevronRight size={16} />
-            </button>
-            <button onClick={close}>Close panel</button>
-          </div>
-        )}
-      </aside>
-    </div>
-  );
-}
-
 function SwivtApp() {
   const route = useDemoRoute();
   const workspace = route.workspace as Workspace;
@@ -2303,47 +2216,38 @@ function SwivtApp() {
   const addToCart = (dish: Dish) => commerce.setDish(dish);
   return (
     <div className="app">
-      {
+      {!isDash && (
         <Header
           workspace={workspace}
           setWorkspace={changeWorkspace}
           cart={cart}
           page={page}
-          setPage={(next) => {
-            setPage(next);
-          }}
+          setPage={setPage}
           openPanel={setPanel}
         />
-      }
+      )}
       {workspace === "customer" && page === "home" && (
         <CustomerHome addToCart={addToCart} setPage={setPage} />
       )}
       {workspace === "customer" && page !== "home" && (
         <CustomerSubPage page={page} setPage={setPage} cart={cart} />
       )}
-      {isDash && <Dashboard key={workspace} type={workspace} />}
+      {isDash && <Dashboard key={workspace} type={workspace} setWorkspace={changeWorkspace} />}
       {workspace === "rider" && <RiderView />}
       {workspace === "catering" && <CateringView />}
       {workspace === "customer" && <BottomNav page={page} setPage={setPage} />}
-      {isDash && (
-        <button className="mobile-workspace" onClick={() => changeWorkspace("customer")}>
-          <Home size={18} /> Customer home
-        </button>
-      )}
-      {panel && (
-        <UtilityPanel
-          type={panel}
-          close={() => setPanel(null)}
-          goProfile={(section = "") => {
-            setPanel(null);
-            route.navigate("customer", "profile", section);
-          }}
-          goPage={(page) => {
-            setPanel(null);
-            setPage(page);
-          }}
-        />
-      )}
+      <UtilitySheet
+        type={panel}
+        close={() => setPanel(null)}
+        goProfile={(section = "") => {
+          setPanel(null);
+          route.navigate("customer", "profile", section);
+        }}
+        goPage={(next) => {
+          setPanel(null);
+          setPage(next);
+        }}
+      />
       {commerce.dish && <ProductDetails key={`${commerce.dish.place}-${commerce.dish.name}`} />}
     </div>
   );

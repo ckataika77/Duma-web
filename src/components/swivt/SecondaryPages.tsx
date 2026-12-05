@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Dialog as UIDialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCommerce } from "./Commerce";
 import {
   ArrowLeft,
@@ -29,67 +30,15 @@ export function Dialog({
   close: () => void;
   children: ReactNode;
 }) {
-  const panelRef = useRef<HTMLElement>(null);
-  const closeRef = useRef(close);
-  closeRef.current = close;
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const focusable = () =>
-      Array.from(
-        panelRef.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-        ) || [],
-      );
-    focusable()[0]?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeRef.current();
-      }
-      if (event.key === "Tab") {
-        const elements = focusable();
-        const first = elements[0],
-          last = elements[elements.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-      previous?.focus();
-    };
-  }, []);
   return (
-    <div className="detail-overlay" onClick={close}>
-      <section
-        className="detail-dialog"
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header>
-          <div>
-            <small>SWIVT WORKSPACE</small>
-            <h2>{title}</h2>
-          </div>
-          <button aria-label="Close dialog" onClick={close}>
-            <X size={20} />
-          </button>
-        </header>
+    <UIDialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent className="swivt-dialog max-h-[calc(100svh-2rem)] gap-5 overflow-y-auto rounded-2xl p-6 sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-medium">{title}</DialogTitle>
+        </DialogHeader>
         {children}
-      </section>
-    </div>
+      </DialogContent>
+    </UIDialog>
   );
 }
 
@@ -114,7 +63,7 @@ export function AccountPage({ section, back }: { section: string; back: () => vo
         <ArrowLeft size={16} /> Back to profile
       </button>
       <div className="page-intro">
-        <span className="section-kicker">YOUR SWIVT</span>
+        <span className="section-kicker">Your SWIVT</span>
         <h1>{section}</h1>
         <p>Make every delivery feel a little more you.</p>
       </div>
@@ -129,7 +78,7 @@ export function AccountPage({ section, back }: { section: string; back: () => vo
                 <div>
                   <h3>{item.label}</h3>
                   <p>{item.address}</p>
-                  {i === 0 && <small className="status-pill">DEFAULT DELIVERY ADDRESS</small>}
+                  {i === 0 && <small className="status-pill">Default delivery address</small>}
                 </div>
                 <button
                   onClick={() => {
@@ -168,7 +117,7 @@ export function AccountPage({ section, back }: { section: string; back: () => vo
                 <div>
                   <h3>{item.split(" · ")[0]}</h3>
                   <p>{item.split(" · ")[1]}</p>
-                  {i === 0 && <small className="status-pill">PREFERRED PAYMENT</small>}
+                  {i === 0 && <small className="status-pill">Preferred payment</small>}
                 </div>
                 <button onClick={() => setPayments(payments.filter((_, index) => index !== i))}>
                   Remove
@@ -186,7 +135,7 @@ export function AccountPage({ section, back }: { section: string; back: () => vo
         <>
           <section className="rewards-hero">
             <div>
-              <span>YOUR REWARDS BALANCE</span>
+              <span>Your rewards balance</span>
               <h2>
                 {reward ? "340" : "2,840"} <small>points</small>
               </h2>
@@ -323,7 +272,7 @@ export function AccountPage({ section, back }: { section: string; back: () => vo
             <span className="account-symbol">
               <ShieldCheck size={27} />
             </span>
-            <h2>We’re here to help.</h2>
+            <h2>We’re here to help</h2>
             <p>Tell us what happened and we’ll help you find the next step.</p>
           </div>
           <div className="support-faq">
@@ -373,7 +322,7 @@ export function AccountPage({ section, back }: { section: string; back: () => vo
             </label>
             <label>
               What happened?
-              <textarea required minLength={10} placeholder="Please include a few details..." />
+              <textarea required minLength={10} placeholder="Please include a few details" />
             </label>
             <button className="form-submit">
               {ticket ? "Update demo request" : "Preview support request"}
@@ -483,7 +432,7 @@ export function QuoteDialog({
           <span>
             <Check size={32} />
           </span>
-          <h3>A beautiful gathering starts here.</h3>
+          <h3>A beautiful gathering starts here</h3>
           <p>
             Your event brief has been prepared in this demo. No quote request has been sent or
             booking made.
@@ -564,11 +513,11 @@ export function RiderSecondary({ page }: { page: string }) {
   if (page === "Earnings")
     return (
       <div className="rider-secondary">
-        <span className="section-kicker">EVERY KILOMETRE COUNTS</span>
+        <span className="section-kicker">Every kilometre counts</span>
         <h1>Your earnings</h1>
         <section className="rider-balance">
           <WalletCards size={26} />
-          <small>AVAILABLE BALANCE</small>
+          <small>Available balance</small>
           <strong>MWK 84,600</strong>
           <p>Next scheduled payout · Friday</p>
         </section>
@@ -599,8 +548,8 @@ export function RiderSecondary({ page }: { page: string }) {
   if (page === "Performance")
     return (
       <div className="rider-secondary">
-        <span className="section-kicker">YOUR IMPACT</span>
-        <h1>A great week, Chikondi.</h1>
+        <span className="section-kicker">Your impact</span>
+        <h1>A great week, Chikondi</h1>
         <div className="performance-score">
           <Star size={30} fill="currentColor" />
           <strong>4.9</strong>
@@ -630,8 +579,8 @@ export function RiderSecondary({ page }: { page: string }) {
     );
   return (
     <div className="rider-secondary">
-      <span className="section-kicker">RIDE WITH CONFIDENCE</span>
-      <h1>Your safety comes first.</h1>
+      <span className="section-kicker">Ride with confidence</span>
+      <h1>Your safety comes first</h1>
       <section className="safety-card">
         <ShieldCheck size={35} />
         <h2>Need immediate help?</h2>
@@ -708,7 +657,7 @@ export function WorkspaceSecondary({ page, type }: { page: string; type: string 
       <>
         <div className="schedule-toolbar">
           <div>
-            <h2>A well-fed team, on repeat.</h2>
+            <h2>A well-fed team, on repeat</h2>
             <p>Plan ahead. Keep lunch effortless.</p>
           </div>
           <button className="primary-action" onClick={() => setCreating(true)}>
@@ -719,7 +668,7 @@ export function WorkspaceSecondary({ page, type }: { page: string; type: string 
           {plans.map((plan, i) => (
             <article key={`${plan.title}-${i}`}>
               <header>
-                <span>RECURRING PLAN</span>
+                <span>Recurring plan</span>
                 <small>Active</small>
               </header>
               <h3>{plan.title}</h3>
@@ -814,8 +763,8 @@ export function WorkspaceSecondary({ page, type }: { page: string; type: string 
     return (
       <>
         <div className="analytics-summary">
-          <span className="section-kicker">THIS MONTH</span>
-          <h2>Know what’s working.</h2>
+          <span className="section-kicker">This month</span>
+          <h2>Know what’s working</h2>
           <p>Your customers love fresh flavours and fast preparation.</p>
           <div className="mini-stat-grid">
             <article>
@@ -932,12 +881,12 @@ export function WorkspaceSecondary({ page, type }: { page: string; type: string 
       </form>
       <aside className="workspace-info">
         <ShieldCheck size={28} />
-        <h3>One workspace. Clear permissions.</h3>
+        <h3>One workspace. Clear permissions</h3>
         <p>
           Keep billing and account administration restricted to authorised team members. Role
           assignments in this prototype do not grant real access.
         </p>
-        <span>DEMO WORKSPACE</span>
+        <span>Demo workspace</span>
       </aside>
     </div>
   );
@@ -960,7 +909,7 @@ export function RiderDelivery({ finish }: { finish: () => void }) {
   ];
   return (
     <div className="rider-secondary delivery-workflow">
-      <span className="section-kicker">ACTIVE DELIVERY · SW-2841</span>
+      <span className="section-kicker">Active delivery · SW-2841</span>
       <h1>{stages[stage]}</h1>
       <div className="delivery-stage-bar">
         {stages.slice(0, 4).map((step, i) => (
@@ -972,7 +921,7 @@ export function RiderDelivery({ finish }: { finish: () => void }) {
           <span>
             <Check size={32} />
           </span>
-          <h3>Nicely delivered.</h3>
+          <h3>Nicely delivered</h3>
           <p>This demo delivery is complete. Estimated earnings: MWK 4,200.</p>
           <button className="form-submit" onClick={finish}>
             Find next delivery
@@ -982,7 +931,7 @@ export function RiderDelivery({ finish }: { finish: () => void }) {
       ) : (
         <>
           <article className="delivery-destination">
-            <small>{stage < 2 ? "PICKUP LOCATION" : "DROP-OFF LOCATION"}</small>
+            <small>{stage < 2 ? "Pickup location" : "Drop-off location"}</small>
             <h2>{stage < 2 ? "Kaya Kitchen" : "Thandi Moyo"}</h2>
             <p>
               {stage < 2 ? "Chilambula Road, Area 3, Lilongwe" : "Mwayi Avenue, Area 10, Lilongwe"}

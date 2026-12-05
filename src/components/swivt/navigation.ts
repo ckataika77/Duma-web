@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 const workspaces = ["customer", "restaurant", "admin", "institution", "rider", "catering"];
 const customerPages = [
@@ -15,8 +15,9 @@ const customerPages = [
   "checkout",
   "tracking",
 ];
-function readRoute() {
-  const parts = window.location.hash.replace(/^#\/?/, "").split("/");
+
+function parseRoute(hash: string) {
+  const parts = hash.replace(/^#\/?/, "").split("/");
   const workspace = workspaces.includes(parts[0]) ? parts[0] : "customer";
   let section = "";
   try {
@@ -26,24 +27,28 @@ function readRoute() {
   }
   return { workspace, page: customerPages.includes(parts[1]) ? parts[1] : "home", section };
 }
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
 export function useDemoRoute() {
-  // Start from the default route so server and first client render match,
-  // then sync with the URL hash after hydration.
-  const [route, setRoute] = useState({ workspace: "customer", page: "home", section: "" });
+  // The server renders the default route; the client reads the hash after hydration.
+  const hash = useSyncExternalStore(
+    subscribe,
+    () => window.location.hash,
+    () => "",
+  );
+  const route = useMemo(() => parseRoute(hash), [hash]);
   useEffect(() => {
-    setRoute(readRoute());
-    const update = () => {
-      setRoute(readRoute());
-      window.scrollTo({ top: 0, behavior: "auto" });
-    };
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
-  }, []);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [hash]);
   return {
     ...route,
     navigate(workspace: string, page = "home", section = "") {
-      const hash = `#/${workspace}/${page}${section ? `/${encodeURIComponent(section)}` : ""}`;
-      if (window.location.hash !== hash) window.location.hash = hash;
+      const next = `#/${workspace}/${page}${section ? `/${encodeURIComponent(section)}` : ""}`;
+      if (window.location.hash !== next) window.location.hash = next;
     },
   };
 }
