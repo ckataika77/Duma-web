@@ -1,0 +1,440 @@
+/* The customer pages' look, from the Android app's theme (swivt_app/lib/theme/theme.dart):
+   warm paper, DumaBuy orange with black on it, Poppins, round pills, 22px cards.
+   Set on the root while a `.duma` page shows, so dialogs, panels and toasts outside the page
+   get it too. The Restaurant Hub, Operations and Work keep the tokens in swivt.css. */
+:root:has(.duma) {
+  --font-instrument: var(--font-poppins);
+  --background: #f5f4f0;
+  --foreground: #16150f;
+  --card: #ffffff;
+  --card-foreground: #16150f;
+  --popover: #ffffff;
+  --popover-foreground: #16150f;
+  --primary: #f58020;
+  --primary-foreground: #000000;
+  --secondary: #eeede7;
+  --secondary-foreground: #16150f;
+  --muted: #eeede7;
+  /* The app's quiet grey (#8d8c83), darkened until small text passes 4.5:1. */
+  --muted-foreground: #6c6b62;
+  --accent: #eeede7;
+  --accent-foreground: #16150f;
+  --destructive: #c93828;
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.14);
+  --ring: rgba(22, 21, 15, 0.35);
+  --brand: #f58020;
+  --brand-ink: #9a5000;
+
+  --ink: #16150f;
+  --text-2: #5e5d55;
+  --text-3: #6c6b62;
+  --surface: #f5f4f0;
+  --raised: #eeede7;
+  --line: rgba(0, 0, 0, 0.08);
+  --line-strong: rgba(0, 0, 0, 0.14);
+  --action: #f58020;
+  --action-hover: #ff9440;
+  --swivt-accent: #f58020;
+  --swivt-accent-ink: #9a5000;
+  --swivt-accent-soft: #f5ddc6;
+  --positive: #187d45;
+  --negative: #c93828;
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+  [data-slot="button"] {
+    border-radius: 999px;
+  }
+  [data-slot="dropdown-menu-content"] {
+    padding: 6px;
+    border-radius: 18px;
+  }
+  [data-slot="dropdown-menu-item"] {
+    border-radius: 12px;
+  }
+
+  /* Pages */
+  .subpage {
+    min-height: calc(100vh - 80px);
+    padding-top: 24px;
+    padding-bottom: 120px;
+  }
+  .page-intro {
+    padding: 16px 0 24px;
+  }
+  .page-intro h1 {
+    font-size: clamp(28px, 3vw, 36px);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+  }
+  .page-intro p {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+  .back-link {
+    min-height: 44px;
+    gap: 8px;
+    padding: 0 18px 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--ink);
+    font-size: 14px;
+  }
+
+  /* Buttons */
+  .form-submit,
+  .empty-state button {
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 999px;
+    color: #000;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    transition:
+      background-color 160ms var(--ease),
+      transform 160ms var(--ease);
+  }
+  .empty-state button:hover {
+    background: var(--action-hover);
+  }
+  .form-submit:active,
+  .empty-state button:active,
+  .outline-action:active {
+    transform: scale(0.97);
+  }
+  .outline-action {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 14px;
+  }
+  .outline-action:hover {
+    border-color: var(--line-strong);
+    background: var(--raised);
+  }
+  .text-action {
+    color: var(--swivt-accent-ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  /* Cards */
+  .ops-panel,
+  .form-panel,
+  .order-summary,
+  .cart-items article,
+  .settings-grid button {
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--card-bg);
+  }
+  .live-row h3,
+  .settings-grid b {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .settings-grid {
+    max-width: none;
+  }
+  .settings-grid button {
+    min-height: 84px;
+    grid-template-columns: 48px 1fr 20px;
+    gap: 14px;
+    transition: background-color 160ms var(--ease);
+  }
+  .settings-grid button:hover {
+    background: #fdfcfa;
+  }
+  .settings-grid button > svg:first-child {
+    width: 48px;
+    height: 48px;
+    padding: 14px;
+    border-radius: 50%;
+    background: var(--raised);
+  }
+  .settings-grid small {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+  .status-label {
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+
+  /* Empty states: one icon in a soft halo, then a title, help and a next step. */
+  .empty-state {
+    max-width: 460px;
+    margin: 24px auto;
+    padding: 40px 24px;
+    border: 0;
+    background: none;
+  }
+  .empty-state > svg {
+    width: 88px;
+    height: 88px;
+    padding: 27px;
+    border-radius: 50%;
+    background: var(--swivt-accent-soft);
+    color: var(--swivt-accent-ink);
+  }
+  .empty-state h2 {
+    margin: 20px 0 8px;
+    font-size: 18px;
+  }
+  .empty-state p {
+    color: var(--text-2);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  /* Forms: filled fields that gain an ink border when typed in. */
+  .product-form label {
+    font-size: 14px;
+  }
+  .product-form input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .product-form select,
+  .product-form textarea {
+    min-height: 50px;
+    padding: 12px 16px;
+    border: 1.5px solid transparent;
+    border-radius: 14px;
+    background: var(--raised);
+    font-size: 15px;
+  }
+  .product-form input:not([type="checkbox"], [type="radio"], [type="file"]):focus-visible,
+  .product-form select:focus-visible,
+  .product-form textarea:focus-visible {
+    border-color: var(--ink);
+    box-shadow: none;
+  }
+  .form-error {
+    color: var(--negative) !important;
+    font-size: 13px;
+  }
+
+  /* Dialogs, panels and toasts */
+  .swivt-dialog {
+    border-radius: 28px;
+  }
+  .swivt-dialog [data-slot="dialog-title"] {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .swivt-dialog .product-form {
+    padding: 0;
+  }
+  .swivt-dialog .ops-panel {
+    background: var(--surface);
+  }
+  .swivt-dialog .live-row {
+    background: none;
+  }
+  .swivt-dialog .quote-success {
+    padding: 16px 8px 0;
+  }
+  .swivt-dialog .quote-success > span {
+    width: 88px;
+    height: 88px;
+    background: var(--swivt-accent-soft);
+    color: var(--swivt-accent-ink);
+  }
+  .quote-success p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .toast {
+    padding: 14px 18px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    font-size: 14px;
+  }
+  .toast svg {
+    color: var(--positive);
+  }
+
+  /* A dish */
+  .swivt-dialog .product-detail-image {
+    border-radius: 22px;
+  }
+  .dish-heading > span,
+  .dish-heading p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .dish-heading h2 {
+    margin: 4px 0 6px;
+    font-size: 24px;
+  }
+  .allergen-note {
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--raised);
+    color: var(--text-2);
+    font-size: 13px;
+  }
+  .option-fieldset legend {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .option-fieldset label {
+    min-height: 48px;
+    color: var(--ink);
+    font-size: 15px;
+  }
+  .option-fieldset input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--action);
+  }
+  .option-fieldset label b {
+    font-size: 14px;
+  }
+  .quantity {
+    height: 48px;
+    gap: 0;
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--raised);
+  }
+  .quantity button {
+    width: 40px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+  }
+  .quantity button:disabled {
+    opacity: 0.3;
+  }
+  .quantity span {
+    min-width: 24px;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .product-buy-row {
+    position: sticky;
+    bottom: -24px;
+    margin: 0 -24px -24px;
+    padding: 14px 24px 24px;
+    border-top: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(18px);
+  }
+  .product-buy-row > .form-submit {
+    flex: 1;
+  }
+
+  /* Cart */
+  .cart-items {
+    gap: 12px;
+  }
+  .cart-items article {
+    padding: 12px 16px 12px 12px;
+  }
+  .cart-items img {
+    width: 96px;
+    height: 96px;
+    border-radius: 14px;
+  }
+  .cart-items small,
+  .cart-items p {
+    font-size: 13px;
+  }
+  .cart-items h3 {
+    margin: 2px 0;
+    font-size: 16px;
+  }
+  .cart-items b {
+    margin-top: 6px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .order-summary {
+    top: 104px;
+  }
+  .order-summary h2 {
+    font-size: 18px;
+  }
+  .order-summary > div {
+    font-size: 14px;
+  }
+  .order-summary .summary-total strong {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .order-summary > small {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--raised);
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  /* The map of branches */
+  .discovery-map {
+    border-radius: 22px;
+  }
+  .discovery-map button {
+    border-radius: 999px;
+  }
+
+  @media (max-width: 767px) {
+    .toast {
+      bottom: 108px;
+      width: max-content;
+      max-width: calc(100vw - 32px);
+    }
+    .cart-items article {
+      grid-template-columns: 80px 1fr;
+    }
+    .cart-items img {
+      width: 80px;
+      height: 80px;
+    }
+    .cart-items .quantity {
+      width: max-content;
+      height: 40px;
+    }
+    .cart-items .quantity button {
+      height: 36px;
+    }
+  }
+}
+
+/* A row that scrolls sideways, without a scrollbar. */
+.duma .scroll-row {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.duma .skeleton {
+  border-radius: 22px;
+  background: #e3e1d9;
+  animation: duma-wait 1.2s ease-in-out infinite alternate;
+}
+@keyframes duma-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duma .skeleton {
+    animation: none;
+  }
+}

@@ -12,8 +12,6 @@ const customerPages = [
   "profile",
   "restaurant",
   "cart",
-  "checkout",
-  "tracking",
 ];
 
 function parseRoute(hash: string) {
@@ -33,7 +31,7 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener("hashchange", onChange);
 }
 
-export function useDemoRoute() {
+export function useRoute() {
   // The server renders the default route; the client reads the hash after hydration.
   const hash = useSyncExternalStore(
     subscribe,

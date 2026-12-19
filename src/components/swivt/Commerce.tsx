@@ -1,99 +1,72 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import type { MenuDish, ModifierChoice, Quote } from "@/lib/types";
+import { useApi } from "./live/kit";
+import { useStored } from "./stored";
 
-export type Dish = { name: string; place: string; price: number; image: string };
-export type Restaurant = {
-  name: string;
-  cuisine: string;
-  rating: string;
-  time: string;
-  fee: string;
-  image: string;
-  tag: string;
-};
-export type CartLine = Dish & {
+/** Where food is delivered. The API needs a point to price a delivery. */
+export type Address = { label: string; address: string; lat: number; lng: number };
+
+/** The branch a dish comes from. A cart holds one branch's food. */
+export type Source = { slug: string; name: string; branchId: number };
+export type Dish = { item: MenuDish; groups: ModifierChoice[]; from: Source };
+export type CartLine = {
   id: string;
+  name: string;
+  from: Source;
+  image: string | null;
+  price: number;
   quantity: number;
   options: string;
   instructions: string;
 };
+
+const noAddresses: { list: Address[]; chosen: number } = { list: [], chosen: 0 };
+const noSaved: string[] = [];
+
 function useCommerceState() {
   const [lines, setLines] = useState<CartLine[]>([]);
-  const [saved, setSaved] = useState<string[]>([]);
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const [saved, setSaved] = useStored("duma.saved", noSaved);
   const [search, setSearch] = useState("");
   const [dish, setDish] = useState<Dish | null>(null);
-  const [discountCode, setDiscountCode] = useState("");
-  const [lastOrder, setLastOrder] = useState<{
-    lines: CartLine[];
-    total: number;
-    restaurant: string;
-    address: string;
-  } | null>(null);
-  const [location, setLocation] = useState("Mwayi Avenue, Area 10 · Lilongwe");
-  const [addresses, setAddresses] = useState([
-    { label: "Home", address: "Mwayi Avenue, Area 10 · Lilongwe" },
-    { label: "Work", address: "Capital Hill, City Centre · Lilongwe" },
-  ]);
-  const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
-  const discount =
-    discountCode === "SWIVTLUNCH"
-      ? Math.round(subtotal * 0.2)
-      : discountCode === "WELCOME5"
-        ? Math.min(5000, subtotal)
-        : discountCode === "REWARD2500"
-          ? Math.min(2500, subtotal)
-          : 0;
-  const fees: Record<string, number> = {
-    "Basil & Bloom": 1500,
-    "Kaya Kitchen": 1200,
-    "Copper Pot": 0,
-    "The Grain Table": 1000,
-  };
-  const deliveryFee = discountCode === "FREEWEEKEND" ? 0 : (fees[lines[0]?.place] ?? 1500);
-  const total = subtotal + deliveryFee + 500 - discount;
+  const [places, setPlaces] = useStored("duma.addresses", noAddresses);
+  const address: Address | null = places.list[places.chosen] ?? places.list[0] ?? null;
+  const near = address ? `lat=${address.lat.toFixed(6)}&lng=${address.lng.toFixed(6)}` : "";
+  const from = lines[0]?.from ?? null;
+  const quote = useApi<Quote>(
+    from && near
+      ? `catalog/restaurants/${from.slug}/branches/${from.branchId}/delivery-quote?${near}`
+      : null,
+  );
   return {
     lines,
+    /** The branch the cart is from, if anything is in it. */
+    from,
+    quote,
     saved,
-    restaurant,
     search,
     dish,
-    discountCode,
-    lastOrder,
-    subtotal,
-    discount,
-    deliveryFee,
-    total,
-    location,
-    setLocation,
-    addresses,
-    setAddresses,
-    setRestaurant,
+    subtotal: lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
+    addresses: places.list,
+    /** Null until the customer has added one. */
+    address,
+    /** The delivery point as catalogue query parameters, or empty without an address. */
+    near,
+    /** Saves the list and delivers to the one at `chosen`. */
+    setAddresses: (list: Address[], chosen: number) => setPlaces({ list, chosen }),
     setSearch,
     setDish,
-    setDiscountCode,
-    placeOrder: () => {
-      if (!lines.length) return;
-      setLastOrder({ lines: [...lines], total, restaurant: lines[0].place, address: location });
-      setLines([]);
-      setDiscountCode("");
-    },
-    toggleSaved: (name: string) =>
-      setSaved((current) =>
-        current.includes(name) ? current.filter((value) => value !== name) : [...current, name],
-      ),
+    toggleSaved: (slug: string) =>
+      setSaved(saved.includes(slug) ? saved.filter((value) => value !== slug) : [...saved, slug]),
     quantity: (id: string, quantity: number) =>
       setLines((current) =>
         current
           .map((line) => (line.id === id ? { ...line, quantity } : line))
           .filter((line) => line.quantity > 0),
       ),
-    add: (item: Dish, quantity: number, options: string, instructions: string) =>
-      setLines((current) => [
-        ...current,
-        { ...item, id: crypto.randomUUID(), quantity, options, instructions },
-      ]),
+    add: (line: Omit<CartLine, "id">) =>
+      setLines((current) => [...current, { ...line, id: crypto.randomUUID() }]),
     clear: () => setLines([]),
   };
 }

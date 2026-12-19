@@ -2,19 +2,42 @@
 
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
-import { Dialog } from "./SecondaryPages";
+import type { ModifierChoice } from "@/lib/types";
+import { Dialog } from "./Dialog";
 import { useCommerce } from "./Commerce";
+import { kwacha } from "./live/kit";
+
+const rule = ({ min_selections: min, max_selections: max }: ModifierChoice) =>
+  min === 0 ? `Choose up to ${max}` : min === max ? `Choose ${min}` : `Choose ${min} to ${max}`;
 
 export function ProductDetails() {
   const commerce = useCommerce();
-  const dish = commerce.dish!;
-  const [size, setSize] = useState("Regular");
-  const [extras, setExtras] = useState<string[]>([]);
+  const { item, groups, from } = commerce.dish!;
+  const sizes = item.variants.filter((variant) => variant.available);
+  const [size, setSize] = useState(sizes.find((variant) => variant.is_default) ?? sizes[0]);
+  const [extras, setExtras] = useState<number[]>([]);
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
   const [added, setAdded] = useState(false);
-  const replacing = commerce.lines.length > 0 && commerce.lines[0].place !== dish.place;
-  const unitPrice = dish.price + (size === "Large" ? 2500 : 0) + extras.length * 1200;
+  const cartFrom = commerce.from;
+  const replacing = cartFrom !== null && cartFrom.branchId !== from.branchId;
+  const chosenIn = (group: ModifierChoice) =>
+    group.options.filter((option) => extras.includes(option.id));
+  const picked = groups.flatMap(chosenIn);
+  const unit =
+    (size?.price_minor ?? 0) + picked.reduce((sum, option) => sum + option.price_minor, 0);
+  const missing = groups.find((group) => chosenIn(group).length < group.min_selections);
+
+  const toggle = (group: ModifierChoice, id: number) => {
+    const without = extras.filter((value) =>
+      // A group that takes one choice swaps it; others only drop the one pressed.
+      group.max_selections === 1
+        ? !group.options.some((option) => option.id === value)
+        : value !== id,
+    );
+    setExtras(extras.includes(id) ? without : [...without, id]);
+  };
+
   return (
     <Dialog title={added ? "A good choice" : "Make it yours"} close={() => commerce.setDish(null)}>
       {added ? (
@@ -24,7 +47,7 @@ export function ProductDetails() {
           </span>
           <h3>Added to your bag</h3>
           <p>
-            {quantity} × {dish.name}
+            {quantity} × {item.name}
             <br />
             Your selection is ready in the cart.
           </p>
@@ -35,81 +58,99 @@ export function ProductDetails() {
         </div>
       ) : (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="product-detail-image" src={dish.image} alt={dish.name} />
+          {item.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="product-detail-image" src={item.image.url} alt={item.name} />
+          )}
           <form
             className="product-form"
             onSubmit={(event) => {
               event.preventDefault();
+              if (!size || missing) return;
               if (replacing) commerce.clear();
-              commerce.add(
-                { ...dish, price: unitPrice },
+              commerce.add({
+                name: item.name,
+                from,
+                image: item.image?.url ?? null,
+                price: unit / 100,
                 quantity,
-                [size, ...extras].join(" · "),
+                options: [
+                  ...(item.variants.length > 1 ? [size.name] : []),
+                  ...picked.map((option) => option.name),
+                ].join(" · "),
                 instructions,
-              );
+              });
               setAdded(true);
             }}
           >
             <div className="dish-heading">
-              <span>{dish.place}</span>
-              <h2>{dish.name}</h2>
-              <p>
-                A freshly prepared favourite with seasonal ingredients and our signature house
-                dressing.
-              </p>
+              <span>{from.name}</span>
+              <h2>{item.name}</h2>
+              {item.description && <p>{item.description}</p>}
             </div>
             <div className="allergen-note">
-              Contains possible allergens: dairy, wheat and nuts. For dietary needs, check with the
-              restaurant before ordering.
+              {item.allergen_info ??
+                "The restaurant hasn’t listed allergens for this dish. For dietary needs, check with them before ordering."}
             </div>
             {replacing && (
               <div className="allergen-note">
                 <b>Start a new order?</b>
                 <br />
-                Your cart contains food from {commerce.lines[0].place}. Adding this dish will
-                replace that cart so your order comes from one kitchen.
+                Your cart contains food from{" "}
+                {cartFrom.slug === from.slug ? "another branch" : cartFrom.name}. Adding this dish
+                will replace that cart so your order comes from one kitchen.
               </div>
             )}
-            <fieldset className="option-fieldset">
-              <legend>
-                Choose your portion <small>Required</small>
-              </legend>
-              {["Regular", "Large"].map((option) => (
-                <label key={option}>
-                  <input
-                    type="radio"
-                    name="portion"
-                    checked={size === option}
-                    onChange={() => setSize(option)}
-                  />
-                  <span>{option}</span>
-                  <b>{option === "Regular" ? "Included" : "+ MWK 2,500"}</b>
-                </label>
-              ))}
-            </fieldset>
-            <fieldset className="option-fieldset">
-              <legend>
-                A little extra <small>Optional</small>
-              </legend>
-              {["Avocado", "Roasted vegetables", "Extra house sauce"].map((option) => (
-                <label key={option}>
-                  <input
-                    type="checkbox"
-                    checked={extras.includes(option)}
-                    onChange={() =>
-                      setExtras(
-                        extras.includes(option)
-                          ? extras.filter((item) => item !== option)
-                          : [...extras, option],
-                      )
-                    }
-                  />
-                  <span>{option}</span>
-                  <b>+ MWK 1,200</b>
-                </label>
-              ))}
-            </fieldset>
+            {item.variants.length > 1 && (
+              <fieldset className="option-fieldset">
+                <legend>
+                  Choose a size <small>Required</small>
+                </legend>
+                {item.variants.map((variant) => (
+                  <label key={variant.id}>
+                    <input
+                      type="radio"
+                      name="size"
+                      disabled={!variant.available}
+                      checked={size?.id === variant.id}
+                      onChange={() => setSize(variant)}
+                    />
+                    <span>{variant.name}</span>
+                    <b>{variant.available ? kwacha(variant.price_minor) : "Sold out"}</b>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {groups.map((group) => (
+              <fieldset className="option-fieldset" key={group.id}>
+                <legend>
+                  {group.name} <small>{rule(group)}</small>
+                </legend>
+                {group.options.map((option) => {
+                  const checked = extras.includes(option.id);
+                  const full =
+                    group.max_selections > 1 && chosenIn(group).length >= group.max_selections;
+                  return (
+                    <label key={option.id}>
+                      <input
+                        type="checkbox"
+                        disabled={!option.available || (full && !checked)}
+                        checked={checked}
+                        onChange={() => toggle(group, option.id)}
+                      />
+                      <span>{option.name}</span>
+                      <b>
+                        {!option.available
+                          ? "Sold out"
+                          : option.price_minor
+                            ? `+ ${kwacha(option.price_minor)}`
+                            : "Included"}
+                      </b>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            ))}
             <label>
               Preparation instructions
               <textarea
@@ -139,9 +180,10 @@ export function ProductDetails() {
                   <Plus size={16} />
                 </button>
               </div>
-              <button className="form-submit">
-                {replacing ? "Replace cart" : "Add"} · MWK {(unitPrice * quantity).toLocaleString()}
-                <Plus size={17} />
+              <button className="form-submit" disabled={!size || Boolean(missing)}>
+                {missing
+                  ? `${missing.name}: ${rule(missing).toLowerCase()}`
+                  : `${replacing ? "Replace cart" : "Add"} · ${kwacha(unit * quantity)}`}
               </button>
             </div>
           </form>
