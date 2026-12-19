@@ -10,6 +10,9 @@ import {
   type ReactNode,
 } from "react";
 import { Check, Clock3, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api, ApiError, type Reply } from "@/lib/api";
 
 /* Text */
@@ -114,9 +117,9 @@ export function Failed({ error, retry }: { error: ApiError; retry: () => void })
   return (
     <div className="module-empty" role="alert">
       <p>{error.message}</p>
-      <button onClick={retry}>
+      <Button variant="outline" size="action" onClick={retry}>
         <RefreshCw size={14} /> Try again
-      </button>
+      </Button>
     </div>
   );
 }
@@ -191,18 +194,21 @@ export function ActionButton({
   run,
   done,
   then,
-  className = "outline-action",
+  className,
+  variant = "outline",
 }: {
   children: ReactNode;
   run: () => Promise<unknown>;
   done: string;
   then?: () => void;
   className?: string;
+  variant?: "outline" | "link";
 }) {
   const change = useChange();
   return (
-    <button
-      type="button"
+    <Button
+      variant={variant}
+      size="action"
       className={className}
       disabled={change.busy}
       onClick={async () => {
@@ -210,7 +216,7 @@ export function ActionButton({
       }}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -262,9 +268,9 @@ export function ApiForm({
           {Object.values(fields)[0]?.[0] ?? error.message}
         </p>
       )}
-      <button className="form-submit" disabled={busy}>
+      <Button type="submit" size="pill" disabled={busy}>
         {busy ? "One moment" : submit}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -280,11 +286,11 @@ export function Field({
 }: FieldProps & { optional?: boolean } & Omit<React.ComponentProps<"input">, "name">) {
   const problem = useContext(FieldErrors)[name]?.[0];
   return (
-    <label>
+    <Label className="leading-normal">
       {label}
       {optional && " (optional)"}
-      <input name={name} required={!optional} aria-invalid={Boolean(problem)} {...input} />
+      <Input name={name} required={!optional} aria-invalid={Boolean(problem)} {...input} />
       {(problem || hint) && <small className={problem ? "form-error" : ""}>{problem || hint}</small>}
-    </label>
+    </Label>
   );
 }

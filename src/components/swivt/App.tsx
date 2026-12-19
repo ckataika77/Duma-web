@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { CommerceProvider, useCommerce } from "./Commerce";
 import { ProductDetails } from "./ProductDetails";
 import { useRoute } from "./navigation";
@@ -65,9 +66,9 @@ function CustomerSubPage({
   if (page === "profile" && accountSections.some(([, title]) => title === route.section))
     return (
       <main className="subpage account-page">
-        <button className="back-link" onClick={() => setPage("profile")}>
+        <Button variant="outline" size="action" className="back-link" onClick={() => setPage("profile")}>
           <ArrowLeft size={16} /> Back to profile
-        </button>
+        </Button>
         <PageIntro title={route.section} />
         {!session.user ? (
           session.ready && <SignInPrompt />
@@ -140,16 +141,16 @@ function Cart({ explore }: { explore: () => void }) {
   const commerce = useCommerce();
   return (
     <main className="subpage narrow-page">
-      <button className="back-link" onClick={explore}>
+      <Button variant="outline" size="action" className="back-link" onClick={explore}>
         <ArrowLeft size={16} /> Continue browsing
-      </button>
+      </Button>
       <PageIntro title="Your cart" />
       {!commerce.lines.length ? (
         <div className="empty-state">
           <ShoppingBag size={42} />
           <h2>Your cart is empty</h2>
           <p>Add something delicious from a nearby restaurant.</p>
-          <button onClick={explore}>Explore restaurants</button>
+          <Button size="pill" onClick={explore}>Explore restaurants</Button>
         </div>
       ) : (
         <div className="checkout-layout">
@@ -165,19 +166,19 @@ function Cart({ explore }: { explore: () => void }) {
                   <b>MWK {line.price.toLocaleString()}</b>
                 </div>
                 <div className="quantity">
-                  <button
+                  <Button variant="ghost" size="icon"
                     aria-label={`Remove one ${line.name}`}
                     onClick={() => commerce.quantity(line.id, line.quantity - 1)}
                   >
                     <Minus size={15} />
-                  </button>
+                  </Button>
                   <span>{line.quantity}</span>
-                  <button
+                  <Button variant="ghost" size="icon"
                     aria-label={`Add one ${line.name}`}
                     onClick={() => commerce.quantity(line.id, line.quantity + 1)}
                   >
                     <Plus size={15} />
-                  </button>
+                  </Button>
                 </div>
               </article>
             ))}
@@ -196,8 +197,8 @@ function SignInPrompt() {
       <UserRound size={30} strokeWidth={1.5} />
       <h2>Sign in to your account</h2>
       <p>{session.problem?.message ?? "Keep your details and check out faster."}</p>
-      <button onClick={() => session.openAuth("login")}>Sign in</button>{" "}
-      <button onClick={() => session.openAuth("register")}>Create an account</button>
+      <Button size="pill" onClick={() => session.openAuth("login")}>Sign in</Button>{" "}
+      <Button size="pill" onClick={() => session.openAuth("register")}>Create an account</Button>
     </div>
   );
 }
@@ -220,9 +221,9 @@ function OrderSummary() {
       <h2>Order summary</h2>
       <div>
         <span>{address ? `Deliver to ${address.address}` : "No delivery address"}</span>
-        <button className="live-link" onClick={() => setChoosing(true)}>
+        <Button variant="link" className="live-link h-auto px-0 py-0" onClick={() => setChoosing(true)}>
           {address ? "Change" : "Add"}
-        </button>
+        </Button>
       </div>
       <div>
         <span>Subtotal</span>
@@ -238,9 +239,9 @@ function OrderSummary() {
       </div>
       {problem && <p className="form-error">{problem}</p>}
       {session.ready && !session.user && (
-        <button className="primary-action" onClick={() => session.openAuth("login")}>
+        <Button size="pill" onClick={() => session.openAuth("login")}>
           Sign in to check out
-        </button>
+        </Button>
       )}
       <small>Ordering isn’t open yet, so you can’t check out for now.</small>
       {choosing && (

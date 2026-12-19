@@ -1,14 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Bike, Check, ChevronDown, LocateFixed, MapPin, Plus } from "lucide-react";
+import {
+  nameOf,
+  placeOf,
+  suggest,
+  whereAmI,
+  type Fix,
+  type Point,
+  type Suggestion,
+} from "@/lib/maps";
 import type { KitchenCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCommerce, type Address } from "../Commerce";
 import { Dialog } from "../Dialog";
-import { ApiForm, Field, useApi, useToast } from "./kit";
-
-export type Point = { lat: number; lng: number };
+import { ApiForm, Field, kilometres, useApi, useToast } from "./kit";
+import { PinMap } from "./Map";
 
 /** The areas restaurants have branches in, each at the position of one of them. */
 function usePlaces() {
@@ -23,60 +41,151 @@ function usePlaces() {
   return [...places].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
-/** Picks a position: an area with restaurants in it, or where this device is. */
-export function PointPicker({
-  label,
-  hint,
+/** Picks an area with restaurants in it, for when the map can't be shown. */
+function AreaSelect({ label, pick }: { label: string; pick: (point: Point, name: string) => void }) {
+  const places = usePlaces();
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <div className="grid gap-2">
+      <Label id="area-label">{label}</Label>
+      <Select
+        value={chosen}
+        onValueChange={(name) => {
+          const point = places.find(([one]) => one === name)?.[1];
+          setChosen(name);
+          if (point && name) pick(point, name);
+        }}
+      >
+        <SelectTrigger
+          aria-labelledby="area-label"
+          className="w-full rounded-[14px] border-transparent bg-muted text-[15px] font-normal data-[size=default]:h-[50px]"
+        >
+          <SelectValue placeholder="Choose an area" />
+        </SelectTrigger>
+        <SelectContent>
+          {places.map(([name]) => (
+            <SelectItem key={name} value={name}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** Finds a place by name. */
+function PlaceSearch({ pick }: { pick: (point: Point, name: string) => void }) {
+  const toast = useToast();
+  const [text, setText] = useState("");
+  const [found, setFound] = useState<Suggestion[]>([]);
+  const session = useRef<google.maps.places.AutocompleteSessionToken>(undefined);
+  useEffect(() => {
+    let current = true;
+    // Waits for a pause in typing before asking Google, which charges for it.
+    const timer = window.setTimeout(async () => {
+      if (text.trim().length < 3 || !window.google?.maps?.places) return setFound([]);
+      session.current ??= new google.maps.places.AutocompleteSessionToken();
+      const places = await suggest(text.trim(), session.current).catch(() => []);
+      if (current) setFound(places);
+    }, 300);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [text]);
+  const choose = async (place: Suggestion) => {
+    const point = await placeOf(place.id, session.current!);
+    session.current = undefined;
+    setText("");
+    setFound([]);
+    if (point) pick(point, [place.name, place.detail].filter(Boolean).join(", "));
+    else toast("That place couldn’t be found. Move the map instead.");
+  };
+  return (
+    <div>
+      <Label>
+        Find your street or area
+        <Input
+          type="search"
+          value={text}
+          autoComplete="off"
+          placeholder="Area 47, Lilongwe"
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            if (found[0]) choose(found[0]);
+          }}
+        />
+      </Label>
+      {found.length > 0 && (
+        <ul aria-label="Places found" className="mt-2 overflow-hidden rounded-[14px] border border-border">
+          {found.map((place) => (
+            <li key={place.id} className="border-b border-border last:border-0">
+              <button
+                type="button"
+                onClick={() => choose(place)}
+                className="flex min-h-11 w-full flex-col justify-center px-4 py-2 text-left hover:bg-muted"
+              >
+                <span className="text-sm font-medium">{place.name}</span>
+                {place.detail && <span className="text-xs text-muted-foreground">{place.detail}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Picks a position: a search, the map, or where this device is. */
+function PointPicker({
+  point,
   pick,
 }: {
-  label: string;
-  hint: string;
-  pick: (point: Point) => void;
+  point: Point | null;
+  /** Given a name too when a place was chosen by its name, and null to choose again. */
+  pick: (point: Point | null, name?: string) => void;
 }) {
-  const places = usePlaces();
   const toast = useToast();
-  const [chosen, setChosen] = useState("");
   const [finding, setFinding] = useState(false);
-  const locate = () => {
+  const [mapless, setMapless] = useState(false);
+  const [near, setNear] = useState<Fix | null>(null);
+  const choose = (next: Point, name?: string) => {
+    setNear(null);
+    pick(next, name);
+  };
+  const locate = async () => {
     setFinding(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setFinding(false);
-        setChosen("here");
-        pick({ lat: coords.latitude, lng: coords.longitude });
-      },
-      () => {
-        setFinding(false);
-        toast("Your location isn’t available. Choose an area instead.");
-      },
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
+    const fix = await whereAmI();
+    setFinding(false);
+    if (!fix) return toast("Your location isn’t available. Choose a place instead.");
+    if (fix.accuracy <= 100) return choose(fix.at);
+    // Too rough to send a rider to, so the customer has to point to the door.
+    setNear(fix);
+    pick(null);
   };
   return (
     <>
-      <label>
-        {label}
-        <select
-          value={chosen}
-          onChange={(event) => {
-            const point = places.find(([name]) => name === event.target.value)?.[1];
-            setChosen(event.target.value);
-            if (point) pick(point);
-          }}
-        >
-          <option value="" disabled>
-            Choose an area
-          </option>
-          {chosen === "here" && <option value="here">Your current location</option>}
-          {places.map(([name]) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-        <small>{hint}</small>
-      </label>
-      <button type="button" className="outline-action" onClick={locate} disabled={finding}>
+      {mapless ? <AreaSelect label="Area" pick={choose} /> : <PlaceSearch pick={choose} />}
+      <PinMap point={point} near={near} pick={choose} unavailable={() => setMapless(true)} />
+      {near && (
+        <p className="rounded-[14px] bg-muted px-4 py-3 text-sm" role="status">
+          This device only knows roughly where you are, to within{" "}
+          {near.accuracy < 1000 ? `${Math.ceil(near.accuracy / 50) * 50} m` : kilometres(near.accuracy)}.{" "}
+          {mapless
+            ? "Choose your area instead."
+            : "Search for your street, or move the map until the pin is on your door."}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {!mapless && "Move the map until the pin is on your door. "}
+        Restaurants and delivery fees are worked out from here.
+      </p>
+      <Button variant="outline" size="action" onClick={locate} disabled={finding}>
         <LocateFixed size={15} /> {finding ? "Finding you" : "Use my current location"}
-      </button>
+      </Button>
     </>
   );
 }
@@ -151,35 +260,33 @@ export function AddressBook({ chosen }: { chosen?: () => void }) {
                   <Check size={12} /> Delivering here
                 </span>
               ) : (
-                <button
-                  className="outline-action"
+                <Button variant="outline" size="action"
                   onClick={() => {
                     setAddresses(addresses, i);
                     chosen?.();
                   }}
                 >
                   <MapPin size={14} /> Deliver here
-                </button>
+                </Button>
               )}
-              <button className="outline-action" onClick={() => setEditing(i)}>
+              <Button variant="outline" size="action" onClick={() => setEditing(i)}>
                 Edit
-              </button>
-              <button
-                className="outline-action"
+              </Button>
+              <Button variant="outline" size="action"
                 onClick={() => {
                   const list = addresses.filter((one) => one !== item);
                   setAddresses(list, Math.max(0, list.indexOf(current!)));
                 }}
               >
                 Remove
-              </button>
+              </Button>
             </div>
           </div>
         ))}
       </section>
-      <button className="outline-action" onClick={() => setEditing(addresses.length)}>
+      <Button variant="outline" size="action" onClick={() => setEditing(addresses.length)}>
         <Plus size={15} /> Add an address
-      </button>
+      </Button>
     </div>
   );
 }
@@ -195,6 +302,19 @@ function AddressForm({
 }) {
   const [point, setPoint] = useState<Point | null>(address ?? null);
   const [missing, setMissing] = useState(false);
+  const [street, setStreet] = useState(address?.address ?? "");
+  /** Once the customer writes the address, moving the pin no longer changes it. */
+  const typed = useRef(Boolean(address));
+  const turn = useRef(0);
+  const choose = async (next: Point | null, name?: string) => {
+    setPoint(next);
+    setMissing(false);
+    const mine = ++turn.current;
+    if (typed.current) return;
+    if (!next) return setStreet("");
+    const found = name ?? (window.google?.maps?.Geocoder ? await nameOf(next) : "");
+    if (found && mine === turn.current && !typed.current) setStreet(found);
+  };
   return (
     <ApiForm
       submit="Save address"
@@ -209,25 +329,27 @@ function AddressForm({
       }}
     >
       <Field label="Name" name="label" defaultValue={address?.label} placeholder="Home" maxLength={40} />
-      <Field label="Street and house" name="address" defaultValue={address?.address} maxLength={200} />
-      <PointPicker
-        label={address ? "Move it to another area" : "Area"}
-        hint="Restaurants and delivery fees are worked out from here."
-        pick={(next) => {
-          setPoint(next);
-          setMissing(false);
+      <PointPicker point={point} pick={choose} />
+      <Field
+        label="Street and house"
+        name="address"
+        value={street}
+        onChange={(event) => {
+          typed.current = event.target.value !== "";
+          setStreet(event.target.value);
         }}
+        maxLength={200}
       />
       {missing && (
         <p className="form-error" role="alert">
-          Choose an area or use your current location.
+          Choose where to deliver: search, move the map or use your current location.
         </p>
       )}
       <p>Addresses are kept in this browser only, until accounts can store them.</p>
       {cancel && (
-        <button type="button" className="text-action" onClick={cancel}>
+        <Button variant="link" size="action" className="w-full" onClick={cancel}>
           Cancel
-        </button>
+        </Button>
       )}
     </ApiForm>
   );

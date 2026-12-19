@@ -124,11 +124,15 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(0 0 0 / 0.25) transparent;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    /* Keeps the scrollbar's space on short pages, so pages don't shift sideways. */
+    scrollbar-gutter: stable;
   }
 }

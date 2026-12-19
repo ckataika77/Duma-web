@@ -1,6 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
 import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
 import type { ModifierChoice } from "@/lib/types";
 import { Dialog } from "./Dialog";
@@ -51,10 +56,10 @@ export function ProductDetails() {
             <br />
             Your selection is ready in the cart.
           </p>
-          <button className="form-submit" onClick={() => commerce.setDish(null)}>
+          <Button size="pill" onClick={() => commerce.setDish(null)}>
             Keep exploring
             <ShoppingBag size={16} />
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -106,19 +111,24 @@ export function ProductDetails() {
                 <legend>
                   Choose a size <small>Required</small>
                 </legend>
-                {item.variants.map((variant) => (
-                  <label key={variant.id}>
-                    <input
-                      type="radio"
-                      name="size"
-                      disabled={!variant.available}
-                      checked={size?.id === variant.id}
-                      onChange={() => setSize(variant)}
-                    />
-                    <span>{variant.name}</span>
-                    <b>{variant.available ? kwacha(variant.price_minor) : "Sold out"}</b>
-                  </label>
-                ))}
+                <RadioGroup
+                  aria-label="Size"
+                  className="gap-0"
+                  value={size?.id ?? null}
+                  onValueChange={(id) => setSize(sizes.find((variant) => variant.id === id) ?? size)}
+                >
+                  {item.variants.map((variant) => (
+                    <Label key={variant.id}>
+                      <RadioGroupItem
+                        value={variant.id}
+                        disabled={!variant.available}
+                        className="size-5 [&_[data-slot=radio-group-indicator]]:size-full"
+                      />
+                      <span>{variant.name}</span>
+                      <b>{variant.available ? kwacha(variant.price_minor) : "Sold out"}</b>
+                    </Label>
+                  ))}
+                </RadioGroup>
               </fieldset>
             )}
             {groups.map((group) => (
@@ -131,12 +141,12 @@ export function ProductDetails() {
                   const full =
                     group.max_selections > 1 && chosenIn(group).length >= group.max_selections;
                   return (
-                    <label key={option.id}>
-                      <input
-                        type="checkbox"
+                    <Label key={option.id}>
+                      <Checkbox
                         disabled={!option.available || (full && !checked)}
                         checked={checked}
-                        onChange={() => toggle(group, option.id)}
+                        onCheckedChange={() => toggle(group, option.id)}
+                        className="size-5 rounded-[6px]"
                       />
                       <span>{option.name}</span>
                       <b>
@@ -146,45 +156,43 @@ export function ProductDetails() {
                             ? `+ ${kwacha(option.price_minor)}`
                             : "Included"}
                       </b>
-                    </label>
+                    </Label>
                   );
                 })}
               </fieldset>
             ))}
-            <label>
+            <Label>
               Preparation instructions
-              <textarea
+              <Textarea
                 maxLength={250}
                 value={instructions}
                 onChange={(event) => setInstructions(event.target.value)}
                 placeholder="Anything the kitchen should know?"
               />
-            </label>
+            </Label>
             <div className="product-buy-row">
               <div className="quantity">
-                <button
-                  type="button"
+                <Button variant="ghost" size="icon"
                   aria-label="Decrease quantity"
                   disabled={quantity === 1}
                   onClick={() => setQuantity(quantity - 1)}
                 >
                   <Minus size={16} />
-                </button>
+                </Button>
                 <span>{quantity}</span>
-                <button
-                  type="button"
+                <Button variant="ghost" size="icon"
                   aria-label="Increase quantity"
                   disabled={quantity >= 20}
                   onClick={() => setQuantity(quantity + 1)}
                 >
                   <Plus size={16} />
-                </button>
+                </Button>
               </div>
-              <button className="form-submit" disabled={!size || Boolean(missing)}>
+              <Button type="submit" size="pill" disabled={!size || Boolean(missing)}>
                 {missing
                   ? `${missing.name}: ${rule(missing).toLowerCase()}`
                   : `${replacing ? "Replace cart" : "Add"} · ${kwacha(unit * quantity)}`}
-              </button>
+              </Button>
             </div>
           </form>
         </>

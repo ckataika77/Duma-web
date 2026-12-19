@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { ChevronRight, Search, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { KitchenCard } from "@/lib/types";
 import { useCommerce } from "../Commerce";
@@ -71,12 +72,12 @@ export function CustomerHome({
             }}
           >
             <Search className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-            <input
+            <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search restaurants"
               aria-label="Search restaurants"
-              className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+              className="h-full flex-1 border-0 bg-transparent px-0"
             />
             <Button type="submit" className="h-[50px] px-6 text-[15px] font-semibold">
               Find food
@@ -176,12 +177,12 @@ export function SectionHead({
         <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
       )}
       {more && (
-        <button
+        <Button variant="ghost" size="sm"
           onClick={more}
-          className="ml-auto flex h-9 items-center gap-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground"
+          className="ml-auto h-9 text-sm text-muted-foreground"
         >
           See all <ChevronRight className="size-4" />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -211,12 +212,12 @@ function Banner({ kitchens, explore }: { kitchens: KitchenCard[]; explore: () =>
                 ? `Delivery from ${kwacha(lowest)}`
                 : "Free delivery near you"}
         </p>
-        <button
+        <Button size="action"
           onClick={explore}
-          className="mt-4 h-11 rounded-full bg-white px-6 text-sm font-semibold transition-transform duration-150 hover:bg-[#fff8ee] active:scale-[0.97]"
+          className="mt-4 bg-white px-6 font-semibold text-black hover:bg-[#fff8ee]"
         >
           See restaurants
-        </button>
+        </Button>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

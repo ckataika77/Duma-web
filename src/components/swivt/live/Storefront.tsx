@@ -24,8 +24,21 @@ import type {
   Quote,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
 import { useCommerce, type Dish } from "../Commerce";
-import { clock, Failed, initials, kilometres, kwacha, Loaded, moment, useApi } from "./kit";
+import { clock, Failed, kilometres, kwacha, Loaded, moment, useApi } from "./kit";
+import { Coin, logoBack } from "./Coin";
+import { KitchenMap } from "./Map";
 
 type Open = (slug: string) => void;
 
@@ -79,11 +92,8 @@ export function fits({ best_branch: branch }: KitchenCard, filter: string) {
 }
 
 /** An outlined pill that fills with orange when it is on. */
-const chip = (on: boolean) =>
-  cn(
-    "flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition duration-200 active:scale-[0.95]",
-    on ? "border-transparent bg-brand text-black" : "border-input hover:border-foreground/30",
-  );
+const chip =
+  "h-10 shrink-0 gap-1.5 rounded-full border border-input bg-transparent px-4 text-sm font-medium hover:border-foreground/30 hover:bg-transparent aria-pressed:border-transparent aria-pressed:bg-brand aria-pressed:text-black";
 
 export function FilterChips({
   filter,
@@ -100,46 +110,16 @@ export function FilterChips({
     <div className="scroll-row -mx-5 gap-2 px-5 lg:-mx-8 lg:px-8">
       {children}
       {(near ? filters : filters.slice(0, 1)).map((item) => (
-        <button
+        <Toggle
           key={item}
-          className={chip(filter === item)}
-          aria-pressed={filter === item}
-          onClick={() => choose(filter === item ? "" : item)}
+          className={chip}
+          pressed={filter === item}
+          onPressedChange={(on) => choose(on ? item : "")}
         >
           {item}
-        </button>
+        </Toggle>
       ))}
     </div>
-  );
-}
-
-/** Logos drawn in white, which need a dark background to be seen. */
-const darkLogos = ["amaryllis-hotel"];
-const logoBack = (slug: string) => (darkLogos.includes(slug) ? "bg-[#3d1a5b]" : "bg-white");
-
-/** A restaurant's logo on a coin, or its initials. */
-function Coin({
-  kitchen,
-  className,
-}: {
-  kitchen: Pick<KitchenCard, "slug" | "name" | "logo_url">;
-  className: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "grid shrink-0 place-items-center overflow-hidden rounded-full",
-        kitchen.logo_url ? logoBack(kitchen.slug) : "bg-muted font-semibold",
-        className,
-      )}
-    >
-      {kitchen.logo_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={kitchen.logo_url} alt="" className="size-full object-contain p-1" />
-      ) : (
-        initials(kitchen.name)
-      )}
-    </span>
   );
 }
 
@@ -410,7 +390,7 @@ function PickCard({ dish, kitchen }: { dish: Dish; kitchen: KitchenCard }) {
 
 const grid = "grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4";
 
-/** Search with filters, as a list or on a simple map. */
+/** Search with filters, as a list or on a map. */
 export function Explore({ open }: { open: Open }) {
   const commerce = useCommerce();
   const cuisines = useApi<Cuisine[]>("catalog/cuisines");
@@ -430,33 +410,44 @@ export function Explore({ open }: { open: Open }) {
     <>
       <label className="mb-4 flex h-[58px] max-w-2xl items-center gap-3 rounded-full border border-border bg-card px-6 focus-within:border-foreground/40">
         <Search className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-        <input
+        <Input
           value={commerce.search}
           onChange={(event) => commerce.setSearch(event.target.value)}
           autoFocus
           aria-label="Search restaurants"
           placeholder="Search restaurants"
-          className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+          className="h-full flex-1 border-0 bg-transparent px-0"
         />
       </label>
       <div className="mb-6">
         <FilterChips filter={filter} choose={setFilter}>
-          <button className={chip(onMap)} aria-pressed={onMap} onClick={() => setOnMap(!onMap)}>
-            <MapPin className="size-4" /> Map
-          </button>
-          <select
-            aria-label="Filter cuisine"
-            value={cuisine}
-            onChange={(event) => setCuisine(event.target.value)}
-            className={chip(Boolean(cuisine))}
+          <Toggle className={chip} pressed={onMap} onPressedChange={setOnMap}>
+            <MapPin /> Map
+          </Toggle>
+          <Select
+            value={cuisine || "all"}
+            onValueChange={(slug) => setCuisine(slug === "all" ? "" : (slug ?? ""))}
+            items={[
+              { value: "all", label: "All cuisines" },
+              ...(cuisines.data ?? []).map((item) => ({ value: item.slug, label: item.name })),
+            ]}
           >
-            <option value="">All cuisines</option>
-            {cuisines.data?.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              size="sm"
+              aria-label="Filter cuisine"
+              className={cn("shrink-0 bg-transparent", cuisine && "border-transparent bg-brand text-black")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All cuisines</SelectItem>
+              {cuisines.data?.map((item) => (
+                <SelectItem key={item.slug} value={item.slug}>
+                  {item.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </FilterChips>
       </div>
       <Loaded from={kitchens}>
@@ -476,7 +467,7 @@ export function Explore({ open }: { open: Open }) {
               <Search size={30} />
               <h2>No restaurants found</h2>
               <p>Try another cuisine or clear your filters.</p>
-              <button
+              <Button size="pill"
                 onClick={() => {
                   commerce.setSearch("");
                   setFilter("");
@@ -484,44 +475,12 @@ export function Explore({ open }: { open: Open }) {
                 }}
               >
                 Clear search
-              </button>
+              </Button>
             </div>
           );
         }}
       </Loaded>
     </>
-  );
-}
-
-/** Places each branch by its real position, without streets. */
-function KitchenMap({ kitchens, open }: { kitchens: KitchenCard[]; open: Open }) {
-  const spots = kitchens.flatMap((item) =>
-    item.best_branch?.latitude && item.best_branch.longitude
-      ? [{ item, lat: Number(item.best_branch.latitude), lng: Number(item.best_branch.longitude) }]
-      : [],
-  );
-  const place = (value: number, all: number[]) => {
-    const low = Math.min(...all);
-    const span = Math.max(...all) - low;
-    return span ? (value - low) / span : 0.5;
-  };
-  const lats = spots.map((spot) => spot.lat);
-  const lngs = spots.map((spot) => spot.lng);
-  return (
-    <div className="discovery-map live-map">
-      {spots.map(({ item, lat, lng }) => (
-        <button
-          key={item.slug}
-          aria-label={`View ${item.name}`}
-          style={{ left: `${2 + place(lng, lngs) * 80}%`, top: `${76 - place(lat, lats) * 72}%` }}
-          onClick={() => open(item.slug)}
-        >
-          <Store size={15} />
-          <span>{item.name}</span>
-        </button>
-      ))}
-      <p>Branch positions, north at the top. Streets aren’t shown.</p>
-    </div>
   );
 }
 
@@ -534,7 +493,7 @@ export function Saved({ open, explore }: { open: Open; explore: () => void }) {
         <Heart size={36} />
         <h2>Keep your favourites close</h2>
         <p>Tap the heart on a restaurant to keep it here, in this browser.</p>
-        <button onClick={explore}>Discover restaurants</button>
+        <Button size="pill" onClick={explore}>Discover restaurants</Button>
       </div>
     );
   return (
@@ -561,7 +520,7 @@ export function RestaurantPage({ slug, back }: { slug: string; back: () => void 
           <Store size={30} />
           <h2>This restaurant isn’t available</h2>
           <p>It may have closed or changed its name.</p>
-          <button onClick={back}>Find another</button>
+          <Button size="pill" onClick={back}>Find another</Button>
         </div>
       ) : (
         <Loaded from={kitchen} waiting={<div className="skeleton h-[360px]" />}>
@@ -571,6 +530,9 @@ export function RestaurantPage({ slug, back }: { slug: string; back: () => void 
     </main>
   );
 }
+
+const branchName = (branch: KitchenDetail["branches"][number]) =>
+  [branch.name, branch.city !== branch.name && branch.city].filter(Boolean).join(", ");
 
 function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => void }) {
   const commerce = useCommerce();
@@ -646,23 +608,30 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
               )}
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
-              <label className="flex items-center gap-2">
-                Branch
-                <select
+              <span className="flex items-center gap-2">
+                <Label id="branch-label" className="font-normal">
+                  Branch
+                </Label>
+                <Select
                   value={branch.id}
-                  onChange={(event) => {
-                    setBranchId(Number(event.target.value));
+                  onValueChange={(id) => {
+                    setBranchId(id);
                     setCategory(null);
                   }}
-                  className="h-11 rounded-full border border-input bg-card px-4 text-sm font-medium text-foreground"
+                  items={kitchen.branches.map((item) => ({ value: item.id, label: branchName(item) }))}
                 >
-                  {kitchen.branches.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {[item.name, item.city !== item.name && item.city].filter(Boolean).join(", ")}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <SelectTrigger aria-labelledby="branch-label" className="text-foreground">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {kitchen.branches.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {branchName(item)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </span>
               <span>{opening(branch.availability)}</span>
               {minimum ? <span>Minimum {kwacha(minimum)}</span> : null}
             </div>
@@ -683,22 +652,22 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
               <>
                 <div className="sticky top-[72px] z-10 -mx-5 my-6 bg-background/70 py-3 backdrop-blur-[18px] lg:-mx-8">
                   <div className="scroll-row gap-2 px-5 lg:px-8">
-                    <button
-                      className={chip(category === null)}
-                      aria-pressed={category === null}
-                      onClick={() => setCategory(null)}
+                    <Toggle
+                      className={chip}
+                      pressed={category === null}
+                      onPressedChange={() => setCategory(null)}
                     >
                       Full menu
-                    </button>
+                    </Toggle>
                     {filled.map((item) => (
-                      <button
-                        className={chip(category === item.id)}
-                        aria-pressed={category === item.id}
-                        onClick={() => setCategory(item.id)}
+                      <Toggle
+                        className={chip}
+                        pressed={category === item.id}
+                        onPressedChange={() => setCategory(item.id)}
                         key={item.id}
                       >
                         {item.name}
-                      </button>
+                      </Toggle>
                     ))}
                   </div>
                 </div>

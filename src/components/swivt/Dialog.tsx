@@ -14,11 +14,12 @@ export function Dialog({
 }) {
   return (
     <UIDialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="swivt-dialog max-h-[calc(100svh-2rem)] gap-5 overflow-y-auto rounded-2xl p-6 sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="swivt-dialog max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-lg">
+        <DialogHeader className="px-6 pt-6 pb-4">
           <DialogTitle className="text-lg font-medium">{title}</DialogTitle>
         </DialogHeader>
-        {children}
+        {/* Only this part scrolls, so the title and close button stay put. */}
+        <div className="overflow-y-auto overscroll-contain px-6 pt-1 pb-6">{children}</div>
       </DialogContent>
     </UIDialog>
   );

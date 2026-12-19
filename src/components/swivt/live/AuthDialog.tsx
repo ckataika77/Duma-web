@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { Dialog } from "../Dialog";
@@ -54,12 +55,12 @@ function AuthSteps({ start, close }: { start: AuthScreen; close: () => void }) {
             <Field label="Email or phone number" name="identifier" autoComplete="username" autoFocus defaultValue={identifier} />
             <Field label="Password" name="password" type="password" autoComplete="current-password" />
           </ApiForm>
-          <button className="text-action" onClick={() => setScreen("forgot")}>
+          <Button variant="link" size="action" className="w-full" onClick={() => setScreen("forgot")}>
             Forgot your password?
-          </button>
-          <button className="text-action" onClick={() => setScreen("register")}>
+          </Button>
+          <Button variant="link" size="action" className="w-full" onClick={() => setScreen("register")}>
             New here? Create an account
-          </button>
+          </Button>
         </>
       )}
       {screen === "register" && (
@@ -92,9 +93,9 @@ function AuthSteps({ start, close }: { start: AuthScreen; close: () => void }) {
             <Field label="Password" name="password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} />
             <Field label="Password again" name="password_confirmation" type="password" autoComplete="new-password" />
           </ApiForm>
-          <button className="text-action" onClick={() => setScreen("login")}>
+          <Button variant="link" size="action" className="w-full" onClick={() => setScreen("login")}>
             Already have an account? Sign in
-          </button>
+          </Button>
         </>
       )}
       {screen === "verify" && (
@@ -108,9 +109,9 @@ function AuthSteps({ start, close }: { start: AuthScreen; close: () => void }) {
               close();
             }}
           />
-          <button className="text-action" onClick={close}>
+          <Button variant="link" size="action" className="w-full" onClick={close}>
             Do this later
-          </button>
+          </Button>
         </>
       )}
       {screen === "forgot" && (
@@ -126,9 +127,9 @@ function AuthSteps({ start, close }: { start: AuthScreen; close: () => void }) {
           >
             <Field label="Email or phone number" name="identifier" autoComplete="username" autoFocus defaultValue={identifier} />
           </ApiForm>
-          <button className="text-action" onClick={() => setScreen("login")}>
+          <Button variant="link" size="action" className="w-full" onClick={() => setScreen("login")}>
             Back to sign in
-          </button>
+          </Button>
         </>
       )}
       {screen === "reset" && (

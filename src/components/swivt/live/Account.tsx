@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { Dialog } from "../Dialog";
 import { ActionButton, ApiForm, Field, Loaded, moment, Status, useApi, useToast } from "./kit";
@@ -30,7 +31,7 @@ export function CodeForm({
         <p>Enter the 6-digit code we sent you.</p>
         <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus />
       </ApiForm>
-      <ActionButton className="text-action" run={() => api("POST", resend, resendBody)} done="New code sent">
+      <ActionButton variant="link" className="w-full" run={() => api("POST", resend, resendBody)} done="New code sent">
         Send another code
       </ActionButton>
     </>
@@ -125,15 +126,14 @@ function Contact({
             Verify
           </ActionButton>
         )}
-        <button
-          className="outline-action"
+        <Button variant="outline" size="action"
           onClick={() => {
             setTaken(false);
             setStep("change");
           }}
         >
           {value ? "Change" : "Add"}
-        </button>
+        </Button>
       </div>
       {step === "change" && (
         <Dialog title={`${value ? "Change" : "Add"} ${label.toLowerCase()}`} close={() => setStep("")}>
