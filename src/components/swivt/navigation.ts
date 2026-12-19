@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
-const workspaces = ["customer", "restaurant", "admin", "institution", "catering"];
 const customerPages = [
   "home",
   "explore",
@@ -15,15 +14,16 @@ const customerPages = [
 ];
 
 function parseRoute(hash: string) {
-  const parts = hash.replace(/^#\/?/, "").split("/");
-  const workspace = workspaces.includes(parts[0]) ? parts[0] : "customer";
+  const [area, page, name] = hash.replace(/^#\/?/, "").split("/");
+  // Links to the dashboards that used to be here open the home page.
+  if (area !== "customer" || !customerPages.includes(page)) return { page: "home", section: "" };
   let section = "";
   try {
-    section = decodeURIComponent(parts[2] || "");
+    section = decodeURIComponent(name || "");
   } catch {
-    /* Invalid links fall back to the overview. */
+    /* Invalid links open the page without a section. */
   }
-  return { workspace, page: customerPages.includes(parts[1]) ? parts[1] : "home", section };
+  return { page, section };
 }
 
 function subscribe(onChange: () => void) {
@@ -44,8 +44,8 @@ export function useRoute() {
   }, [hash]);
   return {
     ...route,
-    navigate(workspace: string, page = "home", section = "") {
-      const next = `#/${workspace}/${page}${section ? `/${encodeURIComponent(section)}` : ""}`;
+    navigate(page: string, section = "") {
+      const next = `#/customer/${page}${section ? `/${encodeURIComponent(section)}` : ""}`;
       if (window.location.hash !== next) window.location.hash = next;
     },
   };

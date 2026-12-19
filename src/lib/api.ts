@@ -21,6 +21,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent to the window when the API no longer accepts the session a request relied on. */
+export const SESSION_ENDED = "duma:session-ended";
+
 export type Reply<T> = { data: T; meta?: { total: number; current_page: number; last_page: number } };
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -38,7 +41,7 @@ async function request(url: string, init: RequestInit) {
   }
 }
 
-/** Sends one request. A FormData body goes up as a file upload, anything else as JSON. */
+/** Sends one request, with any body as JSON. */
 export async function api<T = unknown>(
   method: Method,
   path: string,
@@ -51,13 +54,12 @@ export async function api<T = unknown>(
   const send = () => {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (writes) headers["X-XSRF-TOKEN"] = csrfToken();
-    const upload = body instanceof FormData;
-    if (writes && !upload) headers["Content-Type"] = "application/json";
+    if (writes) headers["Content-Type"] = "application/json";
     return request(`${API_URL}/api/v1/${path}`, {
       method,
       headers,
       signal,
-      body: !writes ? undefined : upload ? body : JSON.stringify(body ?? {}),
+      body: writes ? JSON.stringify(body ?? {}) : undefined,
     });
   };
 
@@ -71,6 +73,9 @@ export async function api<T = unknown>(
 
   const json = await response.json().catch(() => null);
   if (!response.ok) {
+    // `me` only asks whether anyone is signed in, and signing in has its own errors.
+    if (response.status === 401 && !(method === "GET" && path === "me") && !path.includes("auth/"))
+      window.dispatchEvent(new Event(SESSION_ENDED));
     throw new ApiError(
       response.status === 429
         ? "Too many tries. Wait a minute and try again."
@@ -81,11 +86,4 @@ export async function api<T = unknown>(
     );
   }
   return json ?? { data: undefined as T };
-}
-
-export function upload<T = unknown>(path: string, field: string, file: File, extra: Record<string, string> = {}) {
-  const form = new FormData();
-  form.set(field, file);
-  for (const [name, value] of Object.entries(extra)) form.set(name, value);
-  return api<T>("POST", path, form);
 }

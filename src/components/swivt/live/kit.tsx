@@ -11,14 +11,12 @@ import {
 } from "react";
 import { Check, Clock3, RefreshCw } from "lucide-react";
 import { api, ApiError, type Reply } from "@/lib/api";
-import { Dialog } from "../Dialog";
 
 /* Text */
 
 /** Prices come in tambala: 100 is MWK 1. */
 export const kwacha = (minor: number) =>
   `MWK ${(minor / 100).toLocaleString("en", { maximumFractionDigits: 2 })}`;
-export const toMinor = (text: string) => Math.round(Number(text) * 100);
 export const words = (text: string) => {
   const plain = text.replaceAll("_", " ");
   return plain.charAt(0).toUpperCase() + plain.slice(1);
@@ -218,15 +216,12 @@ export function ActionButton({
 
 const FieldErrors = createContext<Record<string, string[]>>({});
 
-/** Reads a form's fields by name, trimmed. `orNull` is for fields that may be left out. */
+/** Reads a form's fields by name, trimmed. */
 export class Values {
   constructor(private readonly form: FormData) {}
   text = (name: string) => String(this.form.get(name) ?? "").trim();
   /** Exactly as typed, for passwords. */
   raw = (name: string) => String(this.form.get(name) ?? "");
-  orNull = (name: string) => this.text(name) || null;
-  on = (name: string) => this.form.get(name) !== null;
-  ids = (name: string) => this.form.getAll(name).map(Number);
 }
 
 /** A form that sends to the API and shows its answer, with each error beside its field. */
@@ -293,115 +288,3 @@ export function Field({
     </label>
   );
 }
-
-export function Area({ label, name, hint, ...input }: FieldProps & React.ComponentProps<"textarea">) {
-  const problem = useContext(FieldErrors)[name]?.[0];
-  return (
-    <label>
-      {label}
-      <textarea name={name} aria-invalid={Boolean(problem)} {...input} />
-      {(problem || hint) && <small className={problem ? "form-error" : ""}>{problem || hint}</small>}
-    </label>
-  );
-}
-
-export function Choice({
-  label,
-  name,
-  options,
-  ...input
-}: FieldProps & { options: [string | number, string][] } & React.ComponentProps<"select">) {
-  const problem = useContext(FieldErrors)[name]?.[0];
-  return (
-    <label>
-      {label}
-      <select name={name} aria-invalid={Boolean(problem)} {...input}>
-        {options.map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </select>
-      {problem && <small className="form-error">{problem}</small>}
-    </label>
-  );
-}
-
-export function Tick({ label, name, ...input }: FieldProps & React.ComponentProps<"input">) {
-  return (
-    <label className="live-tick">
-      <input type="checkbox" name={name} {...input} />
-      <span>{label}</span>
-    </label>
-  );
-}
-
-/** Asks before a change that is hard to undo, and for a reason when the API wants one. */
-export function AskButton({
-  children,
-  title,
-  text,
-  action,
-  reason,
-  run,
-  done,
-  then,
-  className = "outline-action",
-}: {
-  children: ReactNode;
-  title: string;
-  text: string;
-  action: string;
-  reason?: { label: string; max: number; optional?: boolean };
-  run: (reason: string) => Promise<unknown>;
-  done: string;
-  then?: () => void;
-  className?: string;
-}) {
-  const [asking, setAsking] = useState(false);
-  const toast = useToast();
-  return (
-    <>
-      <button type="button" className={className} onClick={() => setAsking(true)}>
-        {children}
-      </button>
-      {asking && (
-        <Dialog title={title} close={() => setAsking(false)}>
-          <ApiForm
-            submit={action}
-            send={async (values) => {
-              await run(values.text("reason"));
-              setAsking(false);
-              toast(done);
-              then?.();
-            }}
-          >
-            <p>{text}</p>
-            {reason && (
-              <Area
-                label={`${reason.label}${reason.optional ? " (optional)" : ""}`}
-                name="reason"
-                required={!reason.optional}
-                maxLength={reason.max}
-              />
-            )}
-          </ApiForm>
-        </Dialog>
-      )}
-    </>
-  );
-}
-
-/** Opens the file picker. Nothing happens if it is closed without choosing. */
-export function pickFile(accept: string, chosen: (file: File) => void) {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = accept;
-  input.onchange = () => {
-    const file = input.files?.[0];
-    if (file) chosen(file);
-  };
-  input.click();
-}
-export const IMAGES = "image/jpeg,image/png,image/webp";
-export const DOCUMENTS = "application/pdf,image/jpeg,image/png";

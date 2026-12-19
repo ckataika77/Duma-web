@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { MenuDish, ModifierChoice, Quote } from "@/lib/types";
 import { useApi } from "./live/kit";
+import { useSession } from "./live/Session";
 import { useStored } from "./stored";
 
 /** Where food is delivered. The API needs a point to price a delivery. */
@@ -27,7 +28,9 @@ const noSaved: string[] = [];
 
 function useCommerceState() {
   const [lines, setLines] = useState<CartLine[]>([]);
-  const [saved, setSaved] = useStored("duma.saved", noSaved);
+  const { user, openAuth } = useSession();
+  const [stored, setSaved] = useStored(`duma.saved.${user?.id}`, noSaved);
+  const saved = user ? stored : noSaved;
   const [search, setSearch] = useState("");
   const [dish, setDish] = useState<Dish | null>(null);
   const [places, setPlaces] = useStored("duma.addresses", noAddresses);
@@ -57,8 +60,11 @@ function useCommerceState() {
     setAddresses: (list: Address[], chosen: number) => setPlaces({ list, chosen }),
     setSearch,
     setDish,
-    toggleSaved: (slug: string) =>
-      setSaved(saved.includes(slug) ? saved.filter((value) => value !== slug) : [...saved, slug]),
+    /** Asks for sign-in first when nobody is. */
+    toggleSaved: (slug: string) => {
+      if (!user) return openAuth("login");
+      setSaved(saved.includes(slug) ? saved.filter((value) => value !== slug) : [...saved, slug]);
+    },
     quantity: (id: string, quantity: number) =>
       setLines((current) =>
         current
