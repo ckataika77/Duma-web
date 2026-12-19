@@ -417,9 +417,6 @@ h1,
   border: 1px solid var(--line);
   background: white;
 }
-.account-page {
-  max-width: 1080px;
-}
 .demo-caption {
   margin-top: 20px;
   font-size: 12px;
@@ -722,6 +719,11 @@ button:focus-visible,
   }
 }
 
+/* Account pages: one centred column, 760px inside the page's padding. */
+.account-page {
+  max-width: 824px;
+}
+
 /* Screens on live data */
 /* Back links turn a right chevron around; an arrow that already points left stays put. */
 .back-link svg.lucide-arrow-left {
@@ -785,9 +787,6 @@ button.live-row:hover {
   color: var(--text-3);
   font-size: 13px;
   line-height: 1.6;
-}
-.live-account {
-  max-width: 760px;
 }
 .live-prompt {
   margin-bottom: 24px;
