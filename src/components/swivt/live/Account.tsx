@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { Dialog } from "../Dialog";
 import { ActionButton, ApiForm, Field, Loaded, moment, Status, useApi, useToast } from "./kit";
 import { useSession } from "./Session";
@@ -102,8 +102,10 @@ function Contact({
 }) {
   const session = useSession();
   const toast = useToast();
-  const [step, setStep] = useState<"" | "change" | "change-code" | "verify">("");
-  const [change, setChange] = useState<object>({});
+  const [step, setStep] = useState<"" | "change" | "change-code" | "claim-code" | "verify">("");
+  const [change, setChange] = useState<Record<string, string>>({});
+  /** The number or email in `change` is on another account. */
+  const [taken, setTaken] = useState(false);
   const label = channel === "email" ? "Email" : "Phone number";
   const finish = async (message: string) => {
     await session.refresh();
@@ -123,7 +125,13 @@ function Contact({
             Verify
           </ActionButton>
         )}
-        <button className="outline-action" onClick={() => setStep("change")}>
+        <button
+          className="outline-action"
+          onClick={() => {
+            setTaken(false);
+            setStep("change");
+          }}
+        >
           {value ? "Change" : "Add"}
         </button>
       </div>
@@ -137,14 +145,36 @@ function Contact({
                 ...(channel === "phone" && { phone_country: "MW" }),
                 current_password: values.raw("current_password"),
               };
-              await api("POST", `me/${channel}/change`, body);
               setChange(body);
+              setTaken(false);
+              try {
+                await api("POST", `me/${channel}/change`, body);
+              } catch (error) {
+                setTaken(error instanceof ApiError && error.contactTaken);
+                throw error;
+              }
               setStep("change-code");
             }}
           >
             <Field label={`New ${label.toLowerCase()}`} name={channel} type={channel === "email" ? "email" : "tel"} placeholder={channel === "phone" ? "+265" : undefined} autoFocus />
             <Field label="Your password" name="current_password" type="password" autoComplete="current-password" />
           </ApiForm>
+          {taken && (
+            <>
+              <p>
+                If {change[channel]} is yours and the other account never verified it, you can move it here. The other
+                account loses it.
+              </p>
+              <ActionButton run={() => api("POST", `me/${channel}/claim`, change)} done="Code sent" then={() => setStep("claim-code")}>
+                It’s mine, send a code
+              </ActionButton>
+            </>
+          )}
+        </Dialog>
+      )}
+      {step === "claim-code" && (
+        <Dialog title="Confirm it’s yours" close={() => setStep("")}>
+          <CodeForm path={`me/${channel}/claim/verify`} resend={`me/${channel}/claim`} resendBody={change} done={() => finish(`${label} saved`)} />
         </Dialog>
       )}
       {step === "change-code" && (
@@ -173,6 +203,11 @@ function Devices() {
           <h3>Devices</h3>
           <p>Phones and computers signed in through the DumaBuy apps. This browser is not listed.</p>
         </div>
+        {(devices.data?.length ?? 0) > 1 && (
+          <ActionButton run={() => api("POST", "me/tokens/revoke-others")} done="All devices signed out" then={devices.reload}>
+            Sign out all devices
+          </ActionButton>
+        )}
       </div>
       <Loaded from={devices}>
         {(list) =>

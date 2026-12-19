@@ -77,8 +77,14 @@ function AuthSteps({ start, close }: { start: AuthScreen; close: () => void }) {
                 password_confirmation: values.raw("password_confirmation"),
               });
               setChannel(kind);
+              // Signing up sends no code by itself. Without one they can verify later, from Account.
+              const sent = await api("POST", `me/${kind}/verification`).then(
+                () => true,
+                () => false,
+              );
               await signedIn(reply.data.user);
-              setScreen("verify");
+              if (sent) setScreen("verify");
+              else close();
             }}
           >
             <Field label="Full name" name="name" autoComplete="name" autoFocus maxLength={255} />

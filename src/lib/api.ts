@@ -19,6 +19,14 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+
+  /** Another account already has the number or email that was sent. */
+  get contactTaken() {
+    return (
+      this.status === 422 &&
+      Object.values(this.fields).some(([problem]) => problem?.includes("already been taken"))
+    );
+  }
 }
 
 /** Sent to the window when the API no longer accepts the session a request relied on. */
