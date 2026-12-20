@@ -13,7 +13,7 @@ import { Check, Clock3, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, ApiError, type Reply } from "@/lib/api";
+import { api, apiAll, ApiError, type Reply } from "@/lib/api";
 
 /* Text */
 
@@ -51,8 +51,8 @@ export const clock = (iso: string) =>
 
 /* Reading */
 
-/** Reads one API path and keeps the last answer on screen while it is read again. */
-export function useApi<T>(path: string | null) {
+/** Reads one API path, or every page of a list, and keeps the last answer on screen while it is read again. */
+export function useApi<T>(path: string | null, every = false) {
   const [state, setState] = useState<{
     path: string | null;
     turn: number;
@@ -63,7 +63,7 @@ export function useApi<T>(path: string | null) {
   useEffect(() => {
     if (!path) return;
     const stop = new AbortController();
-    api<T>("GET", path, undefined, stop.signal).then(
+    (every ? apiAll<T>(path, stop.signal) : api<T>("GET", path, undefined, stop.signal)).then(
       (reply) => setState({ path, turn, reply }),
       (error) => {
         if (stop.signal.aborted) return;
@@ -75,7 +75,7 @@ export function useApi<T>(path: string | null) {
       },
     );
     return () => stop.abort();
-  }, [path, turn]);
+  }, [path, turn, every]);
   const reload = useCallback(() => setTurn((value) => value + 1), []);
   const current = path !== null && state.path === path ? state : undefined;
   return {

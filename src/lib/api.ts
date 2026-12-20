@@ -16,6 +16,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code = "",
     readonly fields: Record<string, string[]> = {},
+    /** Why a branch isn't taking orders, such as `closed`. */
+    readonly reason: string | null = null,
   ) {
     super(message);
   }
@@ -90,8 +92,25 @@ export async function api<T = unknown>(
         : json?.message || "The Duma API could not do that. Try again.",
       response.status,
       json?.code,
-      json?.errors,
+      // Errors about cart lines aren't text: the message speaks for them.
+      Object.fromEntries(
+        Object.entries<string[]>(json?.errors ?? {}).filter(
+          ([, [problem]]) => typeof problem === "string",
+        ),
+      ),
+      json?.reason,
     );
   }
   return json ?? { data: undefined as T };
+}
+
+/** Reads every page of a list. */
+export async function apiAll<T>(path: string, signal?: AbortSignal): Promise<Reply<T>> {
+  const first = await api<unknown[]>("GET", path, undefined, signal);
+  const rest = await Promise.all(
+    Array.from({ length: (first.meta?.last_page ?? 1) - 1 }, (_, i) =>
+      api<unknown[]>("GET", `${path}&page=${i + 2}`, undefined, signal),
+    ),
+  );
+  return { ...first, data: [first, ...rest].flatMap((reply) => reply.data) as T };
 }

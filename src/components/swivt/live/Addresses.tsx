@@ -18,19 +18,22 @@ import {
   suggest,
   whereAmI,
   type Fix,
+  type PlaceName,
   type Point,
   type Suggestion,
 } from "@/lib/maps";
 import type { KitchenCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useCommerce, type Address } from "../Commerce";
+import { useCommerce } from "../Commerce";
+import { placeText, type Address, type AddressDraft } from "../places";
 import { Dialog } from "../Dialog";
-import { ApiForm, Field, kilometres, useApi, useToast } from "./kit";
+import { ActionButton, ApiForm, Field, kilometres, useApi, useToast } from "./kit";
+import { useSession } from "./Session";
 import { PinMap } from "./Map";
 
 /** The areas restaurants have branches in, each at the position of one of them. */
 function usePlaces() {
-  const kitchens = useApi<KitchenCard[]>("catalog/restaurants?per_page=100");
+  const kitchens = useApi<KitchenCard[]>("catalog/restaurants?per_page=100", true);
   const places = new Map<string, Point>();
   for (const { best_branch: branch } of kitchens.data ?? []) {
     if (!branch?.latitude || !branch.longitude) continue;
@@ -42,7 +45,7 @@ function usePlaces() {
 }
 
 /** Picks an area with restaurants in it, for when the map can't be shown. */
-function AreaSelect({ label, pick }: { label: string; pick: (point: Point, name: string) => void }) {
+function AreaSelect({ label, pick }: { label: string; pick: (point: Point, name: PlaceName) => void }) {
   const places = usePlaces();
   const [chosen, setChosen] = useState<string | null>(null);
   return (
@@ -53,7 +56,8 @@ function AreaSelect({ label, pick }: { label: string; pick: (point: Point, name:
         onValueChange={(name) => {
           const point = places.find(([one]) => one === name)?.[1];
           setChosen(name);
-          if (point && name) pick(point, name);
+          const [area, city = area] = name?.split(", ") ?? [];
+          if (point && area) pick(point, { street: "", area, city });
         }}
       >
         <SelectTrigger
@@ -75,7 +79,7 @@ function AreaSelect({ label, pick }: { label: string; pick: (point: Point, name:
 }
 
 /** Finds a place by name. */
-function PlaceSearch({ pick }: { pick: (point: Point, name: string) => void }) {
+function PlaceSearch({ pick }: { pick: (point: Point, name: Partial<PlaceName>) => void }) {
   const toast = useToast();
   const [text, setText] = useState("");
   const [found, setFound] = useState<Suggestion[]>([]);
@@ -99,7 +103,8 @@ function PlaceSearch({ pick }: { pick: (point: Point, name: string) => void }) {
     session.current = undefined;
     setText("");
     setFound([]);
-    if (point) pick(point, [place.name, place.detail].filter(Boolean).join(", "));
+    // In Malawi a numbered area is searched for by name, and is not a street.
+    if (point) pick(point, /^Area \d+/.test(place.name) ? { area: place.name } : { street: place.name });
     else toast("That place couldn’t be found. Move the map instead.");
   };
   return (
@@ -145,14 +150,14 @@ function PointPicker({
   pick,
 }: {
   point: Point | null;
-  /** Given a name too when a place was chosen by its name, and null to choose again. */
-  pick: (point: Point | null, name?: string) => void;
+  /** Given what is known of the name too when a place was chosen by it, and null to choose again. */
+  pick: (point: Point | null, name?: Partial<PlaceName>) => void;
 }) {
   const toast = useToast();
   const [finding, setFinding] = useState(false);
   const [mapless, setMapless] = useState(false);
   const [near, setNear] = useState<Fix | null>(null);
-  const choose = (next: Point, name?: string) => {
+  const choose = (next: Point, name?: Partial<PlaceName>) => {
     setNear(null);
     pick(next, name);
   };
@@ -198,7 +203,7 @@ export function DeliverTo({ className }: { className?: string }) {
     <>
       <button
         onClick={() => setChoosing(true)}
-        aria-label={address ? `Delivering to ${address.address}. Change` : "Add a delivery address"}
+        aria-label={address ? `Delivering to ${placeText(address)}. Change` : "Add a delivery address"}
         className={cn(
           "flex max-w-full min-w-0 items-center gap-2.5 rounded-full text-left transition-transform duration-150 active:scale-[0.97]",
           className,
@@ -210,7 +215,7 @@ export function DeliverTo({ className }: { className?: string }) {
         <span className="flex min-w-0 flex-col">
           <span className="text-xs leading-4 text-muted-foreground">Deliver to</span>
           <span className="flex items-center gap-1 text-sm leading-5 font-semibold tracking-[-0.01em]">
-            <span className="truncate">{address?.address ?? "Add an address"}</span>
+            <span className="truncate">{address ? placeText(address) : "Add an address"}</span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
           </span>
         </span>
@@ -226,18 +231,19 @@ export function DeliverTo({ className }: { className?: string }) {
 
 /** Delivery addresses: choose, add, edit and remove. */
 export function AddressBook({ chosen }: { chosen?: () => void }) {
-  const { addresses, address: current, setAddresses } = useCommerce();
-  const [editing, setEditing] = useState<number | null>(null);
-  if (editing !== null || !addresses.length) {
-    const index = editing ?? 0;
+  const { places } = useCommerce();
+  const { user } = useSession();
+  const { addresses, address: current } = places;
+  /** The address being changed, or none for a new one. */
+  const [editing, setEditing] = useState<{ address?: Address } | null>(null);
+  if (editing || !addresses.length) {
+    const address = editing?.address;
     return (
       <AddressForm
-        key={index}
-        address={addresses[index]}
-        save={(address) => {
-          const list = [...addresses];
-          list[index] = address;
-          setAddresses(list, index);
+        key={address?.id}
+        address={address}
+        save={async (draft) => {
+          await places.save(draft, address?.id);
           setEditing(null);
           chosen?.();
         }}
@@ -248,11 +254,12 @@ export function AddressBook({ chosen }: { chosen?: () => void }) {
   return (
     <div className="ops-stack">
       <section className="ops-panel">
-        {addresses.map((item, i) => (
-          <div className="live-row" key={i}>
+        {addresses.map((item) => (
+          <div className="live-row" key={item.id}>
             <div>
               <h3>{item.label}</h3>
-              <p>{item.address}</p>
+              <p>{[placeText(item), item.landmark && `near ${item.landmark}`].filter(Boolean).join(", ")}</p>
+              {item.instructions && <p>{item.instructions}</p>}
             </div>
             <div className="live-actions">
               {item === current ? (
@@ -262,29 +269,36 @@ export function AddressBook({ chosen }: { chosen?: () => void }) {
               ) : (
                 <Button variant="outline" size="action"
                   onClick={() => {
-                    setAddresses(addresses, i);
+                    places.choose(item);
                     chosen?.();
                   }}
                 >
                   <MapPin size={14} /> Deliver here
                 </Button>
               )}
-              <Button variant="outline" size="action" onClick={() => setEditing(i)}>
+              <Button variant="outline" size="action" onClick={() => setEditing({ address: item })}>
                 Edit
               </Button>
-              <Button variant="outline" size="action"
-                onClick={() => {
-                  const list = addresses.filter((one) => one !== item);
-                  setAddresses(list, Math.max(0, list.indexOf(current!)));
-                }}
-              >
+              <ActionButton run={() => places.remove(item)} done={`${item.label} removed`}>
                 Remove
-              </Button>
+              </ActionButton>
+              {user &&
+                (item.isDefault ? (
+                  <span className="status-label">Default</span>
+                ) : (
+                  <ActionButton
+                    variant="link"
+                    run={() => places.makeDefault(item)}
+                    done={`${item.label} is your default address`}
+                  >
+                    Make default
+                  </ActionButton>
+                ))}
             </div>
           </div>
         ))}
       </section>
-      <Button variant="outline" size="action" onClick={() => setEditing(addresses.length)}>
+      <Button variant="outline" size="action" onClick={() => setEditing({})}>
         <Plus size={15} /> Add an address
       </Button>
     </div>
@@ -297,32 +311,56 @@ function AddressForm({
   cancel,
 }: {
   address?: Address;
-  save: (address: Address) => void;
+  save: (address: AddressDraft) => Promise<void>;
   cancel?: () => void;
 }) {
   const [point, setPoint] = useState<Point | null>(address ?? null);
   const [missing, setMissing] = useState(false);
-  const [street, setStreet] = useState(address?.address ?? "");
-  /** Once the customer writes the address, moving the pin no longer changes it. */
-  const typed = useRef(Boolean(address));
+  const { user } = useSession();
+  const [names, setNames] = useState<PlaceName>({
+    street: address?.address ?? "",
+    area: address?.area ?? "",
+    city: address?.city ?? "",
+  });
+  /** Once the customer writes a name, moving the pin no longer changes it. */
+  const typed = useRef<Record<keyof PlaceName, boolean>>({
+    street: Boolean(address),
+    area: false,
+    city: false,
+  });
+  const fill = (found: Partial<PlaceName>) =>
+    setNames((now) => ({
+      street: typed.current.street ? now.street : (found.street ?? now.street),
+      area: typed.current.area ? now.area : (found.area ?? now.area),
+      city: typed.current.city ? now.city : (found.city ?? now.city),
+    }));
+  const write = (name: keyof PlaceName) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { value } = event.target;
+    typed.current[name] = value !== "";
+    setNames((now) => ({ ...now, [name]: value }));
+  };
   const turn = useRef(0);
-  const choose = async (next: Point | null, name?: string) => {
+  const choose = async (next: Point | null, name: Partial<PlaceName> = {}) => {
     setPoint(next);
     setMissing(false);
     const mine = ++turn.current;
-    if (typed.current) return;
-    if (!next) return setStreet("");
-    const found = name ?? (window.google?.maps?.Geocoder ? await nameOf(next) : "");
-    if (found && mine === turn.current && !typed.current) setStreet(found);
+    fill(next ? name : { street: "", area: "", city: "" });
+    if (!next || !window.google?.maps?.Geocoder) return;
+    const found = await nameOf(next);
+    if (mine === turn.current) fill({ ...found, ...name });
   };
   return (
     <ApiForm
       submit="Save address"
       send={async (values) => {
         if (!point) return setMissing(true);
-        save({
+        await save({
           label: values.text("label"),
-          address: values.text("address"),
+          address: values.text("address_line"),
+          area: values.text("area"),
+          city: values.text("city"),
+          landmark: values.text("landmark"),
+          instructions: values.text("delivery_instructions"),
           lat: point.lat,
           lng: point.lng,
         });
@@ -332,20 +370,23 @@ function AddressForm({
       <PointPicker point={point} pick={choose} />
       <Field
         label="Street and house"
-        name="address"
-        value={street}
-        onChange={(event) => {
-          typed.current = event.target.value !== "";
-          setStreet(event.target.value);
-        }}
+        name="address_line"
+        value={names.street}
+        onChange={write("street")}
         maxLength={200}
       />
+      <div className="form-two">
+        <Field label="Area" name="area" value={names.area} onChange={write("area")} maxLength={80} />
+        <Field label="City" name="city" value={names.city} onChange={write("city")} maxLength={80} />
+      </div>
+      <Field label="Landmark" name="landmark" optional defaultValue={address?.landmark} placeholder="Opposite the clinic" maxLength={200} />
+      <Field label="Note for the rider" name="delivery_instructions" optional defaultValue={address?.instructions} placeholder="Green gate, call when outside" maxLength={200} />
       {missing && (
         <p className="form-error" role="alert">
           Choose where to deliver: search, move the map or use your current location.
         </p>
       )}
-      <p>Addresses are kept in this browser only, until accounts can store them.</p>
+      {!user && <p>Kept in this browser until you sign in, then saved to your account.</p>}
       {cancel && (
         <Button variant="link" size="action" className="w-full" onClick={cancel}>
           Cancel

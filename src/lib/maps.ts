@@ -84,8 +84,10 @@ export const whereAmI = () =>
 const metres = (a: Point, b: Point) =>
   Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180)) * 111320;
 
-/** The street and area at a point, or empty when Google knows neither. */
-export async function nameOf(point: Point) {
+/** The names of a point. Each is empty when Google doesn't know it. */
+export type PlaceName = { street: string; area: string; city: string };
+
+export async function nameOf(point: Point): Promise<PlaceName> {
   const { results } = await new google.maps.Geocoder()
     .geocode({ location: point })
     .catch(() => ({ results: [] as google.maps.GeocoderResult[] }));
@@ -99,12 +101,12 @@ export async function nameOf(point: Point) {
       if (part) return part.long_name;
     }
   };
-  const names = [
-    find(200, "route"),
-    find(1500, "neighborhood", "sublocality"),
-    find(Infinity, "locality"),
-  ];
-  return [...new Set(names.filter(Boolean))].join(", ");
+  const city = find(Infinity, "locality") ?? "";
+  return {
+    street: find(200, "route") ?? "",
+    area: find(1500, "neighborhood", "sublocality") ?? city,
+    city,
+  };
 }
 
 export type Suggestion = { id: string; name: string; detail: string };

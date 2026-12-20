@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { Dialog } from "../Dialog";
+import { GoogleAccount, GoogleButton, hasGoogle } from "./Google";
 import { ActionButton, ApiForm, Field, Loaded, moment, Status, useApi, useToast } from "./kit";
 import { useSession } from "./Session";
 
@@ -87,6 +88,7 @@ export function AccountSettings() {
       ) : (
         <p className="demo-caption">You sign in with Google, so this account has no password.</p>
       )}
+      <GoogleAccount hasPassword={user.has_password} />
       <Devices />
     </div>
   );
@@ -107,6 +109,9 @@ function Contact({
   const [change, setChange] = useState<Record<string, string>>({});
   /** The number or email in `change` is on another account. */
   const [taken, setTaken] = useState(false);
+  /** Stands in for the password of someone who only signs in with Google. */
+  const [idToken, setIdToken] = useState("");
+  const hasPassword = session.user!.has_password;
   const label = channel === "email" ? "Email" : "Phone number";
   const finish = async (message: string) => {
     await session.refresh();
@@ -143,7 +148,9 @@ function Contact({
               const body = {
                 [channel]: values.text(channel),
                 ...(channel === "phone" && { phone_country: "MW" }),
-                current_password: values.raw("current_password"),
+                ...(hasPassword
+                  ? { current_password: values.raw("current_password") }
+                  : { google_id_token: idToken }),
               };
               setChange(body);
               setTaken(false);
@@ -157,7 +164,18 @@ function Contact({
             }}
           >
             <Field label={`New ${label.toLowerCase()}`} name={channel} type={channel === "email" ? "email" : "tel"} placeholder={channel === "phone" ? "+265" : undefined} autoFocus />
-            <Field label="Your password" name="current_password" type="password" autoComplete="current-password" />
+            {hasPassword ? (
+              <Field label="Your password" name="current_password" type="password" autoComplete="current-password" />
+            ) : idToken ? (
+              <p>Google has confirmed it’s you.</p>
+            ) : hasGoogle ? (
+              <>
+                <p>Confirm it’s you with Google first.</p>
+                <GoogleButton done={setIdToken} />
+              </>
+            ) : (
+              <p>Use “Forgot your password?” to set a password first, so you can confirm it’s you.</p>
+            )}
           </ApiForm>
           {taken && (
             <>

@@ -7,8 +7,10 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
+import { ApiError } from "@/lib/api";
 import type { ModifierChoice } from "@/lib/types";
 import { Dialog } from "./Dialog";
+import { MOST, NOTE } from "./cart";
 import { useCommerce } from "./Commerce";
 import { kwacha } from "./live/kit";
 
@@ -17,17 +19,25 @@ const rule = ({ min_selections: min, max_selections: max }: ModifierChoice) =>
 
 export function ProductDetails() {
   const commerce = useCommerce();
-  const { item, groups, from } = commerce.dish!;
+  const { cart } = commerce;
+  const dish = commerce.dish!;
+  const { item, groups, from, line } = dish;
   const sizes = item.variants.filter((variant) => variant.available);
-  const [size, setSize] = useState(sizes.find((variant) => variant.is_default) ?? sizes[0]);
-  const [extras, setExtras] = useState<number[]>([]);
-  const [quantity, setQuantity] = useState(1);
-  const [instructions, setInstructions] = useState("");
+  const [size, setSize] = useState(
+    sizes.find((variant) => (line ? variant.id === line.variant_id : variant.is_default)) ??
+      sizes[0],
+  );
+  const [extras, setExtras] = useState<number[]>(
+    line?.modifiers.flatMap((group) => group.option_ids) ?? [],
+  );
+  const [quantity, setQuantity] = useState(line?.quantity ?? 1);
+  const [instructions, setInstructions] = useState(line?.instructions ?? "");
   const [added, setAdded] = useState(false);
-  const cartFrom = commerce.from;
+  const [problem, setProblem] = useState("");
+  const cartFrom = cart.from;
   const replacing = cartFrom !== null && cartFrom.branchId !== from.branchId;
   const chosenIn = (group: ModifierChoice) =>
-    group.options.filter((option) => extras.includes(option.id));
+    group.options.filter((option) => option.available && extras.includes(option.id));
   const picked = groups.flatMap(chosenIn);
   const unit =
     (size?.price_minor ?? 0) + picked.reduce((sum, option) => sum + option.price_minor, 0);
@@ -69,23 +79,41 @@ export function ProductDetails() {
           )}
           <form
             className="product-form"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              if (!size || missing) return;
-              if (replacing) commerce.clear();
-              commerce.add({
-                name: item.name,
-                from,
-                image: item.image?.url ?? null,
-                price: unit / 100,
+              if (!size || missing || cart.busy) return;
+              setProblem("");
+              const choices = {
+                variant_id: size.id,
+                modifiers: groups
+                  .map((group) => ({
+                    group_id: group.id,
+                    option_ids: chosenIn(group).map((option) => option.id),
+                  }))
+                  .filter((group) => group.option_ids.length),
                 quantity,
+                instructions: instructions.trim() || null,
+              };
+              const shown = {
+                price: unit,
                 options: [
                   ...(item.variants.length > 1 ? [size.name] : []),
                   ...picked.map((option) => option.name),
                 ].join(" · "),
-                instructions,
-              });
-              setAdded(true);
+              };
+              try {
+                if (line) {
+                  await cart.edit(line.id, choices, shown);
+                  commerce.setDish(null);
+                } else {
+                  await cart.add(dish, choices, shown);
+                  setAdded(true);
+                }
+              } catch (error) {
+                setProblem(
+                  error instanceof ApiError ? error.message : "Something went wrong. Try again.",
+                );
+              }
             }}
           >
             <div className="dish-heading">
@@ -164,7 +192,7 @@ export function ProductDetails() {
             <Label>
               Preparation instructions
               <Textarea
-                maxLength={250}
+                maxLength={NOTE}
                 value={instructions}
                 onChange={(event) => setInstructions(event.target.value)}
                 placeholder="Anything the kitchen should know?"
@@ -182,18 +210,25 @@ export function ProductDetails() {
                 <span>{quantity}</span>
                 <Button variant="ghost" size="icon"
                   aria-label="Increase quantity"
-                  disabled={quantity >= 20}
+                  disabled={quantity >= MOST}
                   onClick={() => setQuantity(quantity + 1)}
                 >
                   <Plus size={16} />
                 </Button>
               </div>
-              <Button type="submit" size="pill" disabled={!size || Boolean(missing)}>
-                {missing
-                  ? `${missing.name}: ${rule(missing).toLowerCase()}`
-                  : `${replacing ? "Replace cart" : "Add"} · ${kwacha(unit * quantity)}`}
+              <Button type="submit" size="pill" disabled={!size || Boolean(missing) || cart.busy}>
+                {cart.busy
+                  ? "One moment"
+                  : missing
+                    ? `${missing.name}: ${rule(missing).toLowerCase()}`
+                    : `${line ? "Update" : replacing ? "Replace cart" : "Add"} · ${kwacha(unit * quantity)}`}
               </Button>
             </div>
+            {problem && (
+              <p className="form-error" role="alert">
+                {problem}
+              </p>
+            )}
           </form>
         </>
       )}

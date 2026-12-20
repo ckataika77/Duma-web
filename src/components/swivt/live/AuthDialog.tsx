@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { Dialog } from "../Dialog";
 import { ApiForm, Field, useToast } from "./kit";
 import { useSession, type AuthScreen } from "./Session";
 import { CodeForm } from "./Account";
+import { GoogleButton, hasGoogle } from "./Google";
 
 const PASSWORD_HINT = "At least 8 characters, with a letter and a number";
 
@@ -36,10 +37,28 @@ function AuthSteps({ start, close }: { start: AuthScreen; close: () => void }) {
     toast(`Signed in as ${user.name}`);
   };
 
+  const withGoogle = hasGoogle && (
+    <>
+      <GoogleButton
+        done={async (idToken) => {
+          try {
+            const reply = await api<{ user: User }>("POST", "spa/auth/google", { id_token: idToken });
+            await signedIn(reply.data.user);
+            close();
+          } catch (error) {
+            toast(error instanceof ApiError ? error.message : "Something went wrong. Try again.");
+          }
+        }}
+      />
+      <p className="my-3 text-center text-[13px] text-muted-foreground">or</p>
+    </>
+  );
+
   return (
     <Dialog title={titles[screen]} close={close}>
       {screen === "login" && (
         <>
+          {withGoogle}
           <ApiForm
             submit="Sign in"
             send={async (values) => {
@@ -65,6 +84,7 @@ function AuthSteps({ start, close }: { start: AuthScreen; close: () => void }) {
       )}
       {screen === "register" && (
         <>
+          {withGoogle}
           <ApiForm
             submit="Create account"
             send={async (values) => {

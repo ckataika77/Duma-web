@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Bike,
+  ChevronDown,
   Clock3,
   Heart,
   MapPin,
@@ -16,11 +17,13 @@ import {
 import { api } from "@/lib/api";
 import type {
   Availability,
+  BranchDetail,
   BranchMenu,
   Cuisine,
   KitchenCard,
   KitchenDetail,
   MenuDish,
+  Period,
   Quote,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -35,7 +38,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
-import { useCommerce, type Dish } from "../Commerce";
+import type { Dish } from "../cart";
+import { useCommerce } from "../Commerce";
+import { Dialog } from "../Dialog";
 import { clock, Failed, kilometres, kwacha, Loaded, moment, useApi } from "./kit";
 import { Coin, logoBack } from "./Coin";
 import { KitchenMap } from "./Map";
@@ -45,7 +50,10 @@ type Open = (slug: string) => void;
 /** Reads catalogue restaurants, around the delivery address once there is one. */
 export function useKitchens(filters = "") {
   const { near } = useCommerce();
-  return useApi<KitchenCard[]>(`catalog/restaurants?per_page=100${near && `&${near}`}${filters}`);
+  return useApi<KitchenCard[]>(
+    `catalog/restaurants?per_page=100${near && `&${near}`}${filters}`,
+    true,
+  );
 }
 
 /** A time, with its date unless that is today. */
@@ -79,11 +87,16 @@ export const openFirst = (kitchens: KitchenCard[]) =>
       Number(a.best_branch?.availability.open_now ?? false),
   );
 
-const filters = ["Open now", "Free delivery", "Under 30 min", "Delivers to me"];
+/** Whether a branch hands food over the counter, even if it is closed now. */
+const offersPickup = (availability?: Availability) =>
+  availability !== undefined && availability.pickup.reason !== "not_offered";
+
+const filters = ["Open now", "Pickup", "Free delivery", "Under 30 min", "Delivers to me"];
 /** Whether a restaurant passes one of the filters, or none is chosen. */
 export function fits({ best_branch: branch }: KitchenCard, filter: string) {
   const quote = branch?.delivery_quote;
   if (filter === "Open now") return Boolean(branch?.availability.open_now);
+  if (filter === "Pickup") return offersPickup(branch?.availability);
   if (filter === "Free delivery") return Boolean(quote?.eligible && !quote.fee_minor);
   if (filter === "Under 30 min")
     return Boolean(quote?.eligible && (quote.estimated_minutes ?? 99) < 30);
@@ -92,7 +105,7 @@ export function fits({ best_branch: branch }: KitchenCard, filter: string) {
 }
 
 /** An outlined pill that fills with orange when it is on. */
-const chip =
+export const chip =
   "h-10 shrink-0 gap-1.5 rounded-full border border-input bg-transparent px-4 text-sm font-medium hover:border-foreground/30 hover:bg-transparent aria-pressed:border-transparent aria-pressed:bg-brand aria-pressed:text-black";
 
 export function FilterChips({
@@ -105,11 +118,11 @@ export function FilterChips({
   children?: ReactNode;
 }) {
   const { near } = useCommerce();
-  // Everything but opening times depends on where the food goes.
+  // Everything but opening times and pickup depends on where the food goes.
   return (
     <div className="scroll-row -mx-5 gap-2 px-5 lg:-mx-8 lg:px-8">
       {children}
-      {(near ? filters : filters.slice(0, 1)).map((item) => (
+      {(near ? filters : filters.slice(0, 2)).map((item) => (
         <Toggle
           key={item}
           className={chip}
@@ -263,9 +276,20 @@ export function Brands({ kitchens, open }: { kitchens: KitchenCard[]; open: Open
   );
 }
 
-const dishOf = (item: MenuDish, menu: BranchMenu, from: Dish["from"]): Dish => ({
+/** A dish with its choices. It is picked up when the branch can't deliver to this customer. */
+export const dishOf = (
+  item: MenuDish,
+  menu: BranchMenu,
+  from: Dish["from"],
+  quote?: Quote | null,
+): Dish => ({
   item,
   from,
+  channel:
+    (!menu.branch.availability.delivery.accepting || quote?.eligible === false) &&
+    menu.branch.availability.pickup.accepting
+      ? "pickup"
+      : "delivery",
   groups: item.modifier_group_ids.flatMap((id) =>
     menu.modifier_groups.filter((group) => group.id === id),
   ),
@@ -328,10 +352,10 @@ export function QuickPicks({ kitchens }: { kitchens: KitchenCard[] }) {
 
 /** A dish on a plate half off the card's edge, and where it's from along the bottom. */
 function PickCard({ dish, kitchen }: { dish: Dish; kitchen: KitchenCard }) {
-  const { lines, setDish } = useCommerce();
+  const { cart, setDish } = useCommerce();
   const quote = kitchen.best_branch?.delivery_quote;
-  const inCart = lines
-    .filter((line) => line.name === dish.item.name && line.from.branchId === dish.from.branchId)
+  const inCart = cart.lines
+    .filter((line) => line.itemId === dish.item.id && cart.from?.branchId === dish.from.branchId)
     .reduce((sum, line) => sum + line.quantity, 0);
   return (
     <button
@@ -404,7 +428,9 @@ export function Explore({ open }: { open: Open }) {
     return () => window.clearTimeout(timer);
   }, [commerce.search]);
   const kitchens = useKitchens(
-    `${query && `&q=${encodeURIComponent(query)}`}${cuisine && `&cuisine=${cuisine}`}`,
+    `${query && `&q=${encodeURIComponent(query)}`}${cuisine && `&cuisine=${cuisine}`}${
+      filter === "Pickup" ? "&fulfilment=pickup" : ""
+    }`,
   );
   return (
     <>
@@ -485,8 +511,13 @@ export function Explore({ open }: { open: Open }) {
 }
 
 export function Saved({ open, explore }: { open: Open; explore: () => void }) {
-  const { saved } = useCommerce();
+  const { saved, near } = useCommerce();
   const kitchens = useKitchens();
+  // The list around an address leaves out what is far from it.
+  const far = useApi<KitchenCard[]>(
+    near && saved.length ? "catalog/restaurants?per_page=100" : null,
+    true,
+  );
   if (!saved.length)
     return (
       <div className="empty-state">
@@ -500,7 +531,7 @@ export function Saved({ open, explore }: { open: Open; explore: () => void }) {
     <Loaded from={kitchens}>
       {(all) => (
         <div className={grid}>
-          {all
+          {[...all, ...(far.data ?? []).filter((one) => !all.some((item) => item.slug === one.slug))]
             .filter((item) => saved.includes(item.slug))
             .map((item) => (
               <RestaurantCard key={item.slug} item={item} open={open} />
@@ -539,6 +570,7 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
   const here = commerce.address;
   const [branchId, setBranchId] = useState<number | null>(null);
   const [category, setCategory] = useState<number | null>(null);
+  const [hours, setHours] = useState(false);
   const distance = (branch: KitchenDetail["branches"][number]) =>
     here && branch.latitude && branch.longitude
       ? Math.hypot(Number(branch.latitude) - here.lat, Number(branch.longitude) - here.lng)
@@ -632,13 +664,26 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
                   </SelectContent>
                 </Select>
               </span>
-              <span>{opening(branch.availability)}</span>
+              <Button
+                variant="link"
+                className="h-auto p-0 font-normal text-muted-foreground"
+                aria-label={`${opening(branch.availability)}. See opening hours`}
+                onClick={() => setHours(true)}
+              >
+                {opening(branch.availability)} <ChevronDown />
+              </Button>
+              {offersPickup(branch.availability) && <span>Pickup available</span>}
               {minimum ? <span>Minimum {kwacha(minimum)}</span> : null}
             </div>
           </>
         )}
       </section>
       {quote.error && <Failed error={quote.error} retry={quote.reload} />}
+      {hours && path && (
+        <Dialog title="Opening hours" close={() => setHours(false)}>
+          <Hours path={path} />
+        </Dialog>
+      )}
       {branch ? (
         <Loaded from={menu}>
           {(data) => {
@@ -687,11 +732,12 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
                             item={item}
                             add={() =>
                               commerce.setDish(
-                                dishOf(item, data, {
-                                  slug: kitchen.slug,
-                                  name: kitchen.name,
-                                  branchId: branch.id,
-                                }),
+                                dishOf(
+                                  item,
+                                  data,
+                                  { slug: kitchen.slug, name: kitchen.name, branchId: branch.id },
+                                  quote.data,
+                                ),
                               )
                             }
                           />
@@ -710,6 +756,52 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
         </p>
       )}
     </>
+  );
+}
+
+const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const periodsText = (periods: Period[]) =>
+  periods.map((one) => `${one.opens_at}–${one.closes_at}`).join(", ") || "Closed";
+
+/** When a branch is open through the week, and the dates soon that differ. */
+function Hours({ path }: { path: string }) {
+  const branch = useApi<BranchDetail>(path);
+  const today = new Date().toLocaleDateString("en-GB", {
+    timeZone: "Africa/Blantyre",
+    weekday: "long",
+  });
+  const row = "flex justify-between gap-4 border-b border-border py-2.5 text-sm tabular-nums last:border-0";
+  return (
+    <Loaded from={branch}>
+      {({ weekly_hours, special_hours }) => (
+        <>
+          <dl>
+            {weekly_hours.map(({ day_of_week, periods }) => {
+              const day = days[day_of_week - 1];
+              return (
+                <div key={day} className={cn(row, day === today && "font-semibold")}>
+                  <dt>{day}</dt>
+                  <dd>{periodsText(periods)}</dd>
+                </div>
+              );
+            })}
+          </dl>
+          {special_hours.dates.length > 0 && (
+            <>
+              <h3 className="mt-5 text-[15px]">Different on</h3>
+              <dl>
+                {special_hours.dates.map(({ date, periods }) => (
+                  <div key={date} className={row}>
+                    <dt>{moment(`${date}T12:00:00Z`).split(", ").slice(0, -1).join(", ")}</dt>
+                    <dd>{periodsText(periods)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </>
+      )}
+    </Loaded>
   );
 }
 

@@ -14,6 +14,57 @@ export type User = {
 
 export type Named = { id: number; name: string };
 
+export type SocialAccount = {
+  provider: string;
+  email: string;
+  name: string | null;
+  linked_at: string;
+  last_used_at: string | null;
+};
+export type CustomerAddress = {
+  id: number;
+  label: string;
+  address_line: string;
+  area: string;
+  city: string;
+  landmark: string | null;
+  delivery_instructions: string | null;
+  latitude: number;
+  longitude: number;
+  is_default: boolean;
+};
+
+/* The cart */
+
+export type Channel = "delivery" | "pickup";
+export type ServerLine = {
+  id: number;
+  item: Named;
+  variant: Named;
+  modifiers: { group: Named; options: Named[] }[];
+  quantity: number;
+  instructions: string | null;
+  unit_price_minor: number | null;
+  line_total_minor: number | null;
+  refusal: { code: string; subject_id: number | null; message: string } | null;
+};
+export type ServerCart = {
+  version: number;
+  channel: Channel;
+  restaurant: { slug: string; name: string };
+  branch: Named;
+  lines: ServerLine[];
+  quote: {
+    subtotal_minor: number | null;
+    delivery_fee_minor: number | null;
+    total_minor: number | null;
+    minimum_order_minor: number | null;
+    minimum_order_met: boolean | null;
+    branch: Intake | null;
+    delivery: (Quote & { address_id: number }) | null;
+  } | null;
+};
+
 /* Public catalogue */
 
 export type Intake = { accepting: boolean; reason: string | null };
@@ -43,6 +94,11 @@ export type CatalogBranch = {
   phone: string | null;
   preparation_minutes: number;
   availability: Availability;
+};
+export type Period = { opens_at: string; closes_at: string };
+export type BranchDetail = CatalogBranch & {
+  weekly_hours: { day_of_week: number; periods: Period[] }[];
+  special_hours: { dates: { date: string; closed: boolean; periods: Period[] }[] };
 };
 export type Cuisine = { slug: string; name: string };
 export type Kitchen = {

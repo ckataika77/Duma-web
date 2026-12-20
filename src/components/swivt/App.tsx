@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
+import { MOST, type CartLine } from "./cart";
 import { CommerceProvider, useCommerce } from "./Commerce";
 import { ProductDetails } from "./ProductDetails";
 import { useRoute } from "./navigation";
@@ -9,9 +11,10 @@ import { AccountSettings } from "./live/Account";
 import { AddressBook } from "./live/Addresses";
 import { AuthDialog } from "./live/AuthDialog";
 import { CustomerHome } from "./live/Home";
-import { kwacha, NotYet, ToastProvider } from "./live/kit";
+import { kwacha, NotYet, ToastProvider, useToast } from "./live/kit";
 import { SessionProvider, useSession } from "./live/Session";
-import { Explore, RestaurantPage, Saved } from "./live/Storefront";
+import { chip, dishOf, Explore, RestaurantPage, Saved } from "./live/Storefront";
+import { placeText } from "./places";
 import { AccountPanel, BottomNav, Header, type CustomerPage } from "./shell";
 import { Dialog } from "./Dialog";
 import {
@@ -139,13 +142,28 @@ function BusinessNote() {
 
 function Cart({ explore }: { explore: () => void }) {
   const commerce = useCommerce();
+  const { cart } = commerce;
+  const toast = useToast();
+  const setQuantity = (id: CartLine["id"], quantity: number) =>
+    cart
+      .quantity(id, quantity)
+      .catch((error) => toast(error instanceof Error ? error.message : "Try again."));
+  /** Opens a line's dish on its choices, when it is still on the menu. */
+  const change = (line: CartLine) => {
+    const item = cart.menu?.categories
+      .flatMap((category) => category.items)
+      .find((one) => one.id === line.itemId && one.orderable_now);
+    return item && cart.menu && cart.from
+      ? () => commerce.setDish({ ...dishOf(item, cart.menu!, cart.from!), line })
+      : undefined;
+  };
   return (
     <main className="subpage narrow-page">
       <Button variant="outline" size="action" className="back-link" onClick={explore}>
         <ArrowLeft size={16} /> Continue browsing
       </Button>
       <PageIntro title="Your cart" />
-      {!commerce.lines.length ? (
+      {!cart.lines.length ? (
         <div className="empty-state">
           <ShoppingBag size={42} />
           <h2>Your cart is empty</h2>
@@ -155,27 +173,38 @@ function Cart({ explore }: { explore: () => void }) {
       ) : (
         <div className="checkout-layout">
           <section className="cart-items">
-            {commerce.lines.map((line) => (
+            {cart.lines.map((line) => (
               <article key={line.id}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {line.image ? <img src={line.image} alt="" /> : <span />}
                 <div>
-                  <small>{line.from.name}</small>
+                  <small>{cart.from?.name}</small>
                   <h3>{line.name}</h3>
                   <p>{[line.options, line.instructions].filter(Boolean).join(" · ")}</p>
-                  <b>MWK {line.price.toLocaleString()}</b>
+                  {line.refusal ? (
+                    <p className="form-error">{line.refusal}</p>
+                  ) : (
+                    line.price !== null && <b>{kwacha(line.price * line.quantity)}</b>
+                  )}
+                  {change(line) && (
+                    <Button variant="link" className="live-link mt-1 h-auto px-0 py-0" onClick={change(line)}>
+                      Change
+                    </Button>
+                  )}
                 </div>
                 <div className="quantity">
                   <Button variant="ghost" size="icon"
                     aria-label={`Remove one ${line.name}`}
-                    onClick={() => commerce.quantity(line.id, line.quantity - 1)}
+                    disabled={cart.busy}
+                    onClick={() => setQuantity(line.id, line.quantity - 1)}
                   >
                     <Minus size={15} />
                   </Button>
                   <span>{line.quantity}</span>
                   <Button variant="ghost" size="icon"
                     aria-label={`Add one ${line.name}`}
-                    onClick={() => commerce.quantity(line.id, line.quantity + 1)}
+                    disabled={cart.busy || line.quantity >= MOST}
+                    onClick={() => setQuantity(line.id, line.quantity + 1)}
                   >
                     <Plus size={15} />
                   </Button>
@@ -204,38 +233,59 @@ function SignInPrompt() {
 }
 
 function OrderSummary() {
-  const { subtotal, address, from, quote } = useCommerce();
+  const { address, cart } = useCommerce();
+  const { subtotal, fee, total, problem, channel } = cart;
   const session = useSession();
+  const toast = useToast();
   const [choosing, setChoosing] = useState(false);
-  const fee = quote.data?.eligible ? quote.data.fee_minor : null;
-  const minimum = quote.data?.minimum_order_minor ?? 0;
-  const problem = quote.error
-    ? quote.error.message
-    : quote.data && !quote.data.eligible
-      ? `${from?.name} doesn’t deliver to this address.`
-      : subtotal * 100 < minimum
-        ? `${from?.name} delivers orders from ${kwacha(minimum)}.`
-        : "";
+  const pickup = channel === "pickup";
   return (
     <aside className="order-summary">
       <h2>Order summary</h2>
-      <div>
-        <span>{address ? `Deliver to ${address.address}` : "No delivery address"}</span>
-        <Button variant="link" className="live-link h-auto px-0 py-0" onClick={() => setChoosing(true)}>
-          {address ? "Change" : "Add"}
-        </Button>
+      <div role="group" aria-label="Delivery or pickup" className="gap-2">
+        {(["delivery", "pickup"] as const).map((one) => (
+          <Toggle
+            key={one}
+            className={`${chip} flex-1`}
+            pressed={channel === one}
+            disabled={cart.busy}
+            onPressedChange={() =>
+              cart
+                .setChannel(one)
+                .catch((error) => toast(error instanceof Error ? error.message : "Try again."))
+            }
+          >
+            {one === "delivery" ? "Delivery" : "Pickup"}
+          </Toggle>
+        ))}
+      </div>
+      <div className="gap-4">
+        <span>
+          {pickup
+            ? `Pick up from ${cart.from?.name}`
+            : address
+              ? `Deliver to ${placeText(address)}`
+              : "No delivery address"}
+        </span>
+        {!pickup && (
+          <Button variant="link" className="live-link h-auto px-0 py-0" onClick={() => setChoosing(true)}>
+            {address ? "Change" : "Add"}
+          </Button>
+        )}
       </div>
       <div>
         <span>Subtotal</span>
-        <b>MWK {subtotal.toLocaleString()}</b>
+        <b>{subtotal === null ? "–" : kwacha(subtotal)}</b>
       </div>
-      <div>
-        <span>Delivery fee</span>
-        <b>{fee === null ? "–" : kwacha(fee)}</b>
-      </div>
+      {!pickup && (
+        <div>
+          <span>Delivery fee</span>
+          <b>{fee === null ? "–" : fee ? kwacha(fee) : "Free"}</b>
+        </div>
+      )}
       <div className="summary-total">
         <span>Total</span>
-        <strong>{kwacha(subtotal * 100 + (fee ?? 0))}</strong>
+        <strong>{total === null ? "–" : kwacha(total)}</strong>
       </div>
       {problem && <p className="form-error">{problem}</p>}
       {session.ready && !session.user && (
@@ -256,7 +306,7 @@ function OrderSummary() {
 function DumaApp() {
   const route = useRoute();
   const commerce = useCommerce();
-  const cart = commerce.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const cart = commerce.cart.lines.reduce((sum, line) => sum + line.quantity, 0);
   const page = route.page as CustomerPage;
   const setPage = (next: CustomerPage) => route.navigate(next);
   const [panel, setPanel] = useState(false);
@@ -278,7 +328,7 @@ function DumaApp() {
           route.navigate("profile", section);
         }}
       />
-      {commerce.dish && <ProductDetails key={commerce.dish.item.id} />}
+      {commerce.dish && <ProductDetails key={commerce.dish.line?.id ?? commerce.dish.item.id} />}
       <AuthDialog />
     </div>
   );
