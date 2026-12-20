@@ -1,0 +1,74 @@
+@AGENTS.md
+
+# DumaBuy web
+
+The customer website: Next.js 16.5, React 19, Tailwind. Food ordering only.
+Restaurant, operations, work and catering screens belong in the desktop app
+(`../Duma-desktop`). The name is DumaBuy in anything people see; `swivt` stays
+in file and class names.
+
+## Commands
+
+```bash
+npm run dev          # http://localhost:3000
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+There are no automated tests, so run the last three and try the change in a
+browser, including at phone width.
+
+## API
+
+- The Laravel API is a separate repo (`../Duma_api`). Read it to learn routes
+  and response shapes, never edit it from here. If it lacks something a screen
+  needs, report the gap.
+- Every request goes through `src/lib/api.ts`. The address is
+  `NEXT_PUBLIC_API_URL`, by default `http://localhost:8000`. The hosted API is
+  production: no test accounts or test data there.
+- Sign-in is a Sanctum cookie session, so open the site on the same host name
+  as the API (`localhost` for both, not `127.0.0.1` for one).
+- Amounts are whole tambala (`*_minor`, 100 = MWK 1); show them with `kwacha`.
+  Times arrive in UTC and are shown in Malawi time.
+- The API prices everything. Never send a price or total.
+- Cart changes send the cart's `version`. A 409 `stale_resource` means it was
+  changed elsewhere: read it again and say so, never overwrite.
+- An entry in `errors` isn't always text (cart lines send objects). Fall back
+  to `message`.
+
+## Environment
+
+In `.env.local`, which is gitignored. Never commit or print its values.
+
+- `NEXT_PUBLIC_API_URL`: required in a build for real users.
+- `NEXT_PUBLIC_GOOGLE_MAPS_KEY`: maps and address search.
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID`: Google sign-in, hidden until this is set. The
+  API needs the same client ID. Not tested with a real one yet.
+
+## Structure (`src/components/swivt`)
+
+- `App.tsx` joins the pages; `navigation.ts` holds the hash routes
+  (`#/customer/...`).
+- `cart.ts` (`useCart`): the account's cart, or one on the page for a guest,
+  which joins the account's at sign-in. A cart holds one branch's food.
+- `places.ts` (`usePlaces`): saved addresses, on the account or in the browser
+  for a guest.
+- `stored.ts` (`useStored`): only for what the API can't store yet, such as
+  saved restaurants.
+- `live/kit.tsx`: shared pieces (`useApi`, `Loaded`, `Failed`, `ApiForm`,
+  `Field`, `ActionButton`, `NotYet`, `useToast`). Look there first, then in
+  `src/components/ui`.
+
+## Waiting for the API
+
+Checkout, placing orders, order history and tracking, payments, offers and
+reviews have no endpoints. Check `../Duma_api/routes/api.php` before building
+one, and until it is there show `NotYet`.
+
+## Product and design rules
+
+- Open on the food. Ask for sign-in only when an action needs an account.
+- No made-up data (ratings, offers, orders).
+- Keep the existing look: warm neutrals, ink buttons, orange used sparingly.
+  Colours are the tokens at the top of `swivt.css`; don't add new ones.
