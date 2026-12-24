@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { api, Attempt } from "@/lib/api";
+import { api, ApiError, Attempt } from "@/lib/api";
 import type { Network, Order, OrderStatus, OrderSummary, Payment } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useCommerce } from "../Commerce";
 import { Dialog } from "../Dialog";
 import {
   ApiForm,
@@ -49,6 +50,67 @@ function OrderBadge({ order }: { order: Pick<Order, "status" | "channel"> }) {
     <span className={cn("status-label", bad || order.status === "awaiting_payment" ? "waiting" : "good")}>
       {statusText(order.status, order.channel === "pickup")}
     </span>
+  );
+}
+
+/** The orders that are still going, unpaid ones too. Read again when [at], the page, changes. */
+export function useOpenOrders(at: string) {
+  const { user } = useSession();
+  const { data, reload } = useApi<OrderSummary[]>(user ? "me/orders?per_page=50" : null);
+  const open = data?.filter((order) => !over(order)) ?? [];
+  useRepeat(reload, open.length ? 20_000 : null);
+  const before = useRef(at);
+  useEffect(() => {
+    if (before.current === at) return;
+    before.current = at;
+    reload();
+  }, [at, reload]);
+  return { open, reload };
+}
+
+/** Cancels an order that isn't paid and puts its dishes back in the cart, which placing it had emptied. */
+export function ChangeOrder({
+  reference,
+  close,
+  changed,
+}: {
+  reference: string;
+  close: () => void;
+  changed: () => void;
+}) {
+  const { cart } = useCommerce();
+  const toast = useToast();
+  return (
+    <Dialog title="Change this order?" close={close}>
+      <ApiForm
+        submit="Change my order"
+        send={async () => {
+          const path = `me/orders/${reference}`;
+          // It may have been paid, or have run out of time, since it was last read.
+          const { data: order } = await api<Order>("GET", path);
+          if (order.status === "awaiting_payment") await api("POST", `${path}/cancel`, { reason: null });
+          else if (order.status !== "cancelled")
+            throw new ApiError("This order is paid, so it stays as it is.", 0);
+          const missing = await cart.refill(order);
+          if (missing)
+            toast(
+              missing === 1
+                ? "One dish isn’t on the menu now and was left out"
+                : `${missing} dishes aren’t on the menu now and were left out`,
+            );
+          changed();
+        }}
+      >
+        <p className="text-sm!">
+          It isn’t paid yet. We’ll cancel it and put its dishes back in your cart
+          {cart.lines.length > 0 && ", in place of what is there now"}.
+        </p>
+        <p className="text-sm!">
+          If you got a payment request on your phone, don’t approve it any more. If you already did,
+          the money comes back to you.
+        </p>
+      </ApiForm>
+    </Dialog>
   );
 }
 
@@ -115,9 +177,11 @@ export function Orders({ open, explore }: { open: (reference: string) => void; e
 export function OrderPage({
   reference,
   openRestaurant,
+  openCart,
 }: {
   reference: string;
   openRestaurant: (slug: string) => void;
+  openCart: () => void;
 }) {
   const read = useApi<Order>(`me/orders/${encodeURIComponent(reference)}`);
   const order = read.data;
@@ -140,7 +204,12 @@ export function OrderPage({
       {(data) => (
         <>
           {read.error && <Failed error={read.error} retry={read.reload} />}
-          <OrderView order={data} reload={read.reload} openRestaurant={openRestaurant} />
+          <OrderView
+            order={data}
+            reload={read.reload}
+            openRestaurant={openRestaurant}
+            openCart={openCart}
+          />
         </>
       )}
     </Loaded>
@@ -151,13 +220,15 @@ function OrderView({
   order,
   reload,
   openRestaurant,
+  openCart,
 }: {
   order: Order;
   reload: () => void;
   openRestaurant: (slug: string) => void;
+  openCart: () => void;
 }) {
   const toast = useToast();
-  const [asking, setAsking] = useState<"" | "cancel" | "dispute">("");
+  const [asking, setAsking] = useState<"" | "cancel" | "change" | "dispute">("");
   const pickup = order.channel === "pickup";
   const { payment, delivery } = order;
   const reason = order.events.findLast((event) => event.reason)?.reason;
@@ -249,6 +320,11 @@ function OrderView({
             <span>{payment ? "Total" : over(order) ? "Total, in cash" : "To pay in cash"}</span>
             <strong>{kwacha(order.total_minor)}</strong>
           </div>
+          {order.status === "awaiting_payment" && (
+            <Button variant="outline" size="pill" onClick={() => setAsking("change")}>
+              Change my order
+            </Button>
+          )}
           {(order.status === "pending" || order.status === "awaiting_payment") && (
             <Button variant="outline" size="pill" onClick={() => setAsking("cancel")}>
               Cancel order
@@ -266,7 +342,10 @@ function OrderView({
           )}
         </aside>
       </div>
-      {asking && (
+      {asking === "change" && (
+        <ChangeOrder reference={order.reference} close={() => setAsking("")} changed={openCart} />
+      )}
+      {(asking === "cancel" || asking === "dispute") && (
         <Dialog
           title={asking === "cancel" ? "Cancel this order?" : "Ask DumaBuy to look at it"}
           close={() => setAsking("")}

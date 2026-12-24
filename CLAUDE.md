@@ -46,7 +46,8 @@ browser, including at phone width.
 - The API sends no push. Open orders are read again with `useRepeat`.
 - Placing an order turns the cart into the order, so the cart is empty from then
   on. A mobile money order is placed before it is paid, and waits as
-  `awaiting_payment`.
+  `awaiting_payment`. `ChangeOrder` (`live/Orders.tsx`) cancels it and fills the
+  cart again with `cart.refill`; the empty cart offers that and paying.
 - The local payment provider is a pretend one that never answers by itself, so a
   payment started there stays unpaid until it is settled by hand.
 - Never run the API's own tests (`php artisan test`, `composer test`) against a
@@ -75,6 +76,8 @@ In `.env.local`, which is gitignored. Never commit or print its values.
   which joins the account's at sign-in. A cart holds one branch's food.
   `cart.loading` and `cart.error` say it isn't known yet: show a skeleton or
   `Failed`, never "Your cart is empty".
+- `useOpenOrders` (`live/Orders.tsx`): orders in progress, for the count on the
+  Orders tab.
 - `live/Schedule.tsx`: choosing a time for later (`TimeDialog`). A cart keeps
   its own time (`cart.when`); the restaurant page has one until there is a cart.
 - `live/Checkout.tsx`: contact, note and cash or online. `live/Orders.tsx`: the

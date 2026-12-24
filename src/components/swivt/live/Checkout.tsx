@@ -60,9 +60,9 @@ export function Checkout({
       <ApiForm
         className="form-panel max-w-none!"
         submit={
-          cart.total === null || stuck || !cart.ready
-            ? "Place order"
-            : `Place order · ${kwacha(cart.total)}`
+          // Mobile money is paid on the next page.
+          (method === "online" ? "Continue to payment" : "Place order") +
+          (cart.total === null || stuck || !cart.ready ? "" : ` · ${kwacha(cart.total)}`)
         }
         send={async (values) => {
           if (stuck) throw new ApiError(stuck, 0);

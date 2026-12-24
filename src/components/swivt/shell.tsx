@@ -62,6 +62,23 @@ const tabs: [LucideIcon, string, CustomerPage, CustomerPage[]][] = [
 ];
 const phoneTabs: typeof tabs = [...tabs, [UserRound, "Account", "profile", ["profile"]]];
 
+const tabLabel = (label: string, orders: number) =>
+  label === "Orders" && orders ? `Orders, ${orders} in progress` : label;
+
+/** A count on the corner of an icon. */
+function CountBadge({ count, className }: { count: number; className: string }) {
+  return count > 0 ? (
+    <span
+      className={cn(
+        "absolute grid place-items-center rounded-full bg-brand px-1 font-semibold text-black tabular-nums",
+        className,
+      )}
+    >
+      {count}
+    </span>
+  ) : null;
+}
+
 function watchScroll(onChange: () => void) {
   window.addEventListener("scroll", onChange, { passive: true });
   return () => window.removeEventListener("scroll", onChange);
@@ -70,11 +87,14 @@ function watchScroll(onChange: () => void) {
 /** Clear at rest, frosted glass once the page scrolls under it. */
 export function Header({
   cart,
+  orders,
   page,
   setPage,
   openPanel,
 }: {
   cart: number;
+  /** Orders in progress. */
+  orders: number;
   page: CustomerPage;
   setPage: (v: CustomerPage) => void;
   openPanel: () => void;
@@ -103,6 +123,7 @@ export function Header({
               <button
                 key={label}
                 onClick={() => setPage(target)}
+                aria-label={tabLabel(label, orders)}
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   "flex h-9 items-center gap-2 rounded-full px-4 text-sm transition-colors duration-200",
@@ -111,6 +132,12 @@ export function Header({
               >
                 <Icon className="hidden size-4 lg:block" strokeWidth={1.75} />
                 {label}
+                {label === "Orders" && (
+                  <CountBadge
+                    count={orders}
+                    className={cn("static h-5 min-w-5 text-[11px]", on && "bg-black text-white")}
+                  />
+                )}
               </button>
             );
           })}
@@ -123,11 +150,10 @@ export function Header({
             className={coin}
           >
             <ShoppingBasket className="size-5" strokeWidth={1.75} />
-            {cart > 0 && (
-              <span className="absolute -top-1 -right-1 grid h-[22px] min-w-[22px] place-items-center rounded-full border-2 border-background bg-brand px-1 text-[11px] font-semibold text-black tabular-nums">
-                {cart}
-              </span>
-            )}
+            <CountBadge
+              count={cart}
+              className="-top-1 -right-1 h-[22px] min-w-[22px] border-2 border-background text-[11px]"
+            />
           </button>
           {session.user ? (
             <button onClick={openPanel} aria-label="Account" className={coin}>
@@ -151,9 +177,11 @@ export function Header({
 
 /** The app's floating nav: the current page is a labelled orange pill, the others icons. */
 export function BottomNav({
+  orders,
   page,
   setPage,
 }: {
+  orders: number;
   page: CustomerPage;
   setPage: (v: CustomerPage) => void;
 }) {
@@ -165,14 +193,25 @@ export function BottomNav({
           <button
             key={label}
             onClick={() => setPage(target)}
-            aria-label={label}
+            aria-label={tabLabel(label, orders)}
             aria-current={on ? "page" : undefined}
             className={cn(
               "flex h-[50px] items-center gap-2 rounded-full text-[15px] font-medium transition-colors duration-200",
               on ? "bg-brand px-5 text-black" : "px-3.5 text-[#5e5d55]",
             )}
           >
-            <Icon className="size-[21px]" strokeWidth={1.75} />
+            <span className="relative">
+              <Icon className="size-[21px]" strokeWidth={1.75} />
+              {label === "Orders" && (
+                <CountBadge
+                  count={orders}
+                  className={cn(
+                    "-top-2 -right-2.5 h-[18px] min-w-[18px] text-[10px]",
+                    on && "bg-black text-white",
+                  )}
+                />
+              )}
+            </span>
             {on && label}
           </button>
         );

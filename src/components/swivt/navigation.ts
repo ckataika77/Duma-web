@@ -43,9 +43,12 @@ export function useRoute() {
   return {
     ...route,
     // Next follows the address without asking the server for the page.
-    navigate(page: string, section = "") {
+    /** With [replace], Back skips the page being left. */
+    navigate(page: string, section = "", replace = false) {
       const next = pathOf(page, section);
-      if (window.location.pathname !== next) window.history.pushState(null, "", next);
+      if (window.location.pathname === next) return;
+      if (replace) window.history.replaceState(null, "", next);
+      else window.history.pushState(null, "", next);
     },
   };
 }

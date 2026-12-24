@@ -403,6 +403,44 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
     },
     /** Whether the API has priced all of it, so it can be ordered. */
     ready: typeof cart?.quote?.total_minor === "number" && !guest,
+    /** Fills the cart with an order's dishes, in place of what is in it. Gives how many are gone from the menu. */
+    refill: async (order: Order) => {
+      const at = order.schedule?.scheduled_for ?? null;
+      let missing = 0;
+      await change(
+        async (now) => {
+          if (now) await api("DELETE", "cart", { version: now.version });
+          let next = await cartAt(
+            null,
+            order.branch.id,
+            order.channel,
+            at && Date.parse(at) > Date.now() ? at : null,
+          ).catch((error) => {
+            if (!at || !(error instanceof ApiError) || error.status !== 422) throw error;
+            return cartAt(null, order.branch.id, order.channel, null);
+          });
+          for (const { item, variant, modifiers, quantity, instructions } of order.lines)
+            try {
+              next = await put(next, item.id, {
+                variant_id: variant.id,
+                modifiers: modifiers.map(({ group, options }) => ({
+                  group_id: group.id,
+                  option_ids: options.map((option) => option.id),
+                })),
+                quantity,
+                instructions,
+              });
+            } catch (error) {
+              if (!(error instanceof ApiError) || ![404, 422].includes(error.status)) throw error;
+              missing++;
+            }
+          return next;
+        },
+        order.restaurant.name,
+        order.channel,
+      );
+      return missing;
+    },
     /** Orders what is in the cart, at the total that is on screen, and empties it. */
     checkout: async (details: {
       contact_phone: string | null;

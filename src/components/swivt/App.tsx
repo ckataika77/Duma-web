@@ -14,10 +14,11 @@ import { CustomerHome } from "./live/Home";
 import { Failed, kwacha, NotYet, ToastProvider, useToast } from "./live/kit";
 import { SessionProvider, useSession } from "./live/Session";
 import { Checkout } from "./live/Checkout";
-import { OrderPage, Orders } from "./live/Orders";
+import { ChangeOrder, OrderPage, Orders, useOpenOrders } from "./live/Orders";
 import { TimeDialog, timeLabel } from "./live/Schedule";
 import { chip, dishOf, Explore, RestaurantPage, Saved } from "./live/Storefront";
 import { placeText } from "./places";
+import type { OrderSummary as OpenOrder } from "@/lib/types";
 import { AccountPanel, BottomNav, Header, type CustomerPage } from "./shell";
 import { Dialog } from "./Dialog";
 import {
@@ -57,8 +58,14 @@ function CustomerSubPage({
   page,
   setPage,
   openRestaurant,
+  unpaid,
+  readOrders,
 }: {
   page: Exclude<CustomerPage, "home">;
+  /** The latest order still to be paid for. */
+  unpaid?: OpenOrder;
+  /** Reads the open orders again. */
+  readOrders: () => void;
   setPage: (v: CustomerPage) => void;
   openRestaurant: (slug: string) => void;
 }) {
@@ -70,7 +77,15 @@ function CustomerSubPage({
       <RestaurantPage key={route.section} slug={route.section} back={() => setPage("explore")} />
     );
   if (page === "cart")
-    return <Cart explore={() => setPage("explore")} checkOut={() => setPage("checkout")} />;
+    return (
+      <Cart
+        explore={() => setPage("explore")}
+        checkOut={() => setPage("checkout")}
+        unpaid={unpaid}
+        changed={readOrders}
+        pay={(reference) => route.navigate("orders", reference)}
+      />
+    );
   if (page === "checkout" || (page === "orders" && route.section && session.user))
     return (
       <main className="subpage narrow-page">
@@ -83,7 +98,12 @@ function CustomerSubPage({
           <ArrowLeft size={16} /> {page === "orders" ? "All orders" : "Back to cart"}
         </Button>
         {page === "orders" ? (
-          <OrderPage key={route.section} reference={route.section} openRestaurant={openRestaurant} />
+          <OrderPage
+            key={route.section}
+            reference={route.section}
+            openRestaurant={openRestaurant}
+            openCart={() => setPage("cart")}
+          />
         ) : !session.ready || (session.user && cart.loading) ? (
           <>
             <PageIntro title="Checkout" />
@@ -97,7 +117,8 @@ function CustomerSubPage({
           <>
             <PageIntro title="Checkout" />
             <Checkout
-              placed={(reference) => route.navigate("orders", reference)}
+              // Back then leads to the cart, not to a checkout with nothing in it.
+              placed={(reference) => route.navigate("orders", reference, true)}
               openAccount={() => route.navigate("profile", "Account settings")}
               explore={() => setPage("explore")}
             />
@@ -182,7 +203,20 @@ function BusinessNote() {
   );
 }
 
-function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void }) {
+function Cart({
+  explore,
+  checkOut,
+  unpaid,
+  changed,
+  pay,
+}: {
+  explore: () => void;
+  checkOut: () => void;
+  unpaid?: OpenOrder;
+  changed: () => void;
+  pay: (reference: string) => void;
+}) {
+  const [changing, setChanging] = useState("");
   const commerce = useCommerce();
   const { cart } = commerce;
   const session = useSession();
@@ -210,6 +244,18 @@ function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void
         <Failed error={cart.error} retry={cart.reload} />
       ) : !cart.lines.length && (!session.ready || cart.loading) ? (
         <CartSkeleton />
+      ) : !cart.lines.length && unpaid ? (
+        // Placing an order empties the cart, paid or not.
+        <div className="empty-state">
+          <ShoppingBag size={42} />
+          <h2>Your order isn’t paid yet</h2>
+          <p>
+            Your {kwacha(unpaid.total_minor)} order from {unpaid.restaurant.name} is placed and
+            waiting for payment.
+          </p>
+          <Button size="pill" onClick={() => pay(unpaid.reference)}>Pay now</Button>{" "}
+          <Button size="pill" onClick={() => setChanging(unpaid.reference)}>Change my order</Button>
+        </div>
       ) : !cart.lines.length ? (
         <div className="empty-state">
           <ShoppingBag size={42} />
@@ -261,6 +307,16 @@ function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void
           </section>
           <OrderSummary checkOut={checkOut} />
         </div>
+      )}
+      {changing && (
+        <ChangeOrder
+          reference={changing}
+          close={() => setChanging("")}
+          changed={() => {
+            setChanging("");
+            changed();
+          }}
+        />
       )}
     </main>
   );
@@ -440,18 +496,25 @@ function DumaApp() {
   const commerce = useCommerce();
   const cart = commerce.cart.lines.reduce((sum, line) => sum + line.quantity, 0);
   const page = route.page as CustomerPage;
+  const { open: orders, reload: readOrders } = useOpenOrders(`${route.page}/${route.section}`);
   const setPage = (next: CustomerPage) => route.navigate(next);
   const [panel, setPanel] = useState(false);
   const openRestaurant = (slug: string) => route.navigate("restaurant", slug);
   return (
     <div className="app duma">
-      <Header cart={cart} page={page} setPage={setPage} openPanel={() => setPanel(true)} />
+      <Header cart={cart} orders={orders.length} page={page} setPage={setPage} openPanel={() => setPanel(true)} />
       {page === "home" ? (
         <CustomerHome openRestaurant={openRestaurant} explore={() => setPage("explore")} />
       ) : (
-        <CustomerSubPage page={page} setPage={setPage} openRestaurant={openRestaurant} />
+        <CustomerSubPage
+          page={page}
+          setPage={setPage}
+          openRestaurant={openRestaurant}
+          unpaid={orders.find((order) => order.status === "awaiting_payment")}
+          readOrders={readOrders}
+        />
       )}
-      <BottomNav page={page} setPage={setPage} />
+      <BottomNav orders={orders.length} page={page} setPage={setPage} />
       <AccountPanel
         open={panel}
         close={() => setPanel(false)}
