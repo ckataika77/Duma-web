@@ -1,23 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
+import { usePathname } from "next/navigation";
+import { customerPages } from "./pages";
 
-const customerPages = [
-  "home",
-  "explore",
-  "orders",
-  "offers",
-  "saved",
-  "profile",
-  "restaurant",
-  "cart",
-  "checkout",
-];
-
-function parseRoute(hash: string) {
-  const [area, page, name] = hash.replace(/^#\/?/, "").split("/");
-  // Links to the dashboards that used to be here open the home page.
-  if (area !== "customer" || !customerPages.includes(page)) return { page: "home", section: "" };
+function parseRoute(path: string) {
+  const [page, name] = path.replace(/^\//, "").split("/");
+  if (!customerPages.includes(page)) return { page: "home", section: "" };
   let section = "";
   try {
     section = decodeURIComponent(name || "");
@@ -27,27 +16,36 @@ function parseRoute(hash: string) {
   return { page, section };
 }
 
-function subscribe(onChange: () => void) {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
+const pathOf = (page: string, section = "") =>
+  page === "home" ? "/" : `/${page}${section ? `/${encodeURIComponent(section)}` : ""}`;
+
+/** Opens links from when addresses were `/#/customer/cart` at `/cart`. */
+export function useOldLinks() {
+  useEffect(() => {
+    const open = () => {
+      const old = window.location.hash.match(/^#\/customer(\/.*)$/);
+      if (!old) return;
+      const { page, section } = parseRoute(old[1]);
+      window.history.replaceState(null, "", pathOf(page, section));
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
 }
 
 export function useRoute() {
-  // The server renders the default route; the client reads the hash after hydration.
-  const hash = useSyncExternalStore(
-    subscribe,
-    () => window.location.hash,
-    () => "",
-  );
-  const route = useMemo(() => parseRoute(hash), [hash]);
+  const path = usePathname();
+  const route = useMemo(() => parseRoute(path), [path]);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
-  }, [hash]);
+  }, [path]);
   return {
     ...route,
+    // Next follows the address without asking the server for the page.
     navigate(page: string, section = "") {
-      const next = `#/customer/${page}${section ? `/${encodeURIComponent(section)}` : ""}`;
-      if (window.location.hash !== next) window.location.hash = next;
+      const next = pathOf(page, section);
+      if (window.location.pathname !== next) window.history.pushState(null, "", next);
     },
   };
 }

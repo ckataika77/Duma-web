@@ -107,6 +107,7 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
   const toast = useToast();
   const [guest, setGuest] = useState<Guest | null>(null);
   const [server, setServer] = useState<{ user: number; cart: ServerCart | null } | null>(null);
+  const [failed, setFailed] = useState<{ user: number; error: ApiError } | null>(null);
   const [busy, setBusy] = useState(false);
   const [turn, setTurn] = useState(0);
   /** Counts changes, so a read that started before one isn't shown after it. */
@@ -162,11 +163,17 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
       try {
         const path = `cart${addressId === null ? "" : `?address_id=${addressId}`}`;
         now = (await api<ServerCart | null>("GET", path)).data;
-      } catch {
-        // The cart stays as it was; the next change reads it again.
+      } catch (error) {
+        // A cart already shown stays as it was; the next change reads it again.
+        if (current)
+          setFailed({
+            user: userId,
+            error: error instanceof ApiError ? error : new ApiError("Something went wrong.", 0),
+          });
         return;
       }
       if (!current || before !== changes.current) return;
+      setFailed(null);
       if (!guest) return setServer({ user: userId, cart: now });
 
       // What was chosen before signing in goes into the account's cart.
@@ -293,6 +300,12 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
     from,
     /** Its menu, for changing a line's choices. */
     menu: menu.data,
+    /** Whether the menu, with the photos, is still on its way. */
+    menuLoading: menu.loading,
+    /** Whether the account's cart hasn't been read yet, so nothing is known about it. */
+    loading: userId !== undefined && !read,
+    /** Why it couldn't be read. */
+    error: !read && failed?.user === userId ? failed?.error : undefined,
     channel,
     /** When it is for, or null for as soon as possible. */
     when,
@@ -384,7 +397,10 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
       );
     },
     /** Reads the account's cart again. */
-    reload: () => setTurn((value) => value + 1),
+    reload: () => {
+      setFailed(null);
+      setTurn((value) => value + 1);
+    },
     /** Whether the API has priced all of it, so it can be ordered. */
     ready: typeof cart?.quote?.total_minor === "number" && !guest,
     /** Orders what is in the cart, at the total that is on screen, and empties it. */

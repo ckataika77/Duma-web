@@ -53,8 +53,8 @@ In `.env.local`, which is gitignored. Never commit or print its values.
 
 ## Structure (`src/components/swivt`)
 
-- `App.tsx` joins the pages; `navigation.ts` holds the hash routes
-  (`#/customer/...`).
+- `App.tsx` joins the pages; `navigation.ts` holds the addresses
+  (`/cart`, `/restaurant/kfc`), and `pages.ts` the pages there are.
 - `cart.ts` (`useCart`): the account's cart, or one on the page for a guest,
   which joins the account's at sign-in. A cart holds one branch's food.
 - `live/Schedule.tsx`: choosing a time for later (`TimeDialog`). A cart keeps

@@ -6,12 +6,12 @@ import { Toggle } from "@/components/ui/toggle";
 import { MOST, type CartLine } from "./cart";
 import { CommerceProvider, useCommerce } from "./Commerce";
 import { ProductDetails } from "./ProductDetails";
-import { useRoute } from "./navigation";
+import { useOldLinks, useRoute } from "./navigation";
 import { AccountSettings } from "./live/Account";
 import { AddressBook } from "./live/Addresses";
 import { AuthDialog } from "./live/AuthDialog";
 import { CustomerHome } from "./live/Home";
-import { kwacha, NotYet, ToastProvider, useToast } from "./live/kit";
+import { Failed, kwacha, NotYet, ToastProvider, useToast } from "./live/kit";
 import { SessionProvider, useSession } from "./live/Session";
 import { Checkout } from "./live/Checkout";
 import { OrderPage, Orders } from "./live/Orders";
@@ -64,6 +64,7 @@ function CustomerSubPage({
 }) {
   const route = useRoute();
   const session = useSession();
+  const { cart } = useCommerce();
   if (page === "restaurant")
     return (
       <RestaurantPage key={route.section} slug={route.section} back={() => setPage("explore")} />
@@ -83,6 +84,15 @@ function CustomerSubPage({
         </Button>
         {page === "orders" ? (
           <OrderPage key={route.section} reference={route.section} openRestaurant={openRestaurant} />
+        ) : !session.ready || (session.user && cart.loading) ? (
+          <>
+            <PageIntro title="Checkout" />
+            {cart.error ? (
+              <Failed error={cart.error} retry={cart.reload} />
+            ) : (
+              <CheckoutSkeleton />
+            )}
+          </>
         ) : session.user ? (
           <>
             <PageIntro title="Checkout" />
@@ -93,7 +103,7 @@ function CustomerSubPage({
             />
           </>
         ) : (
-          session.ready && <SignInPrompt />
+          <SignInPrompt />
         )}
       </main>
     );
@@ -175,6 +185,7 @@ function BusinessNote() {
 function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void }) {
   const commerce = useCommerce();
   const { cart } = commerce;
+  const session = useSession();
   const toast = useToast();
   const setQuantity = (id: CartLine["id"], quantity: number) =>
     cart
@@ -195,7 +206,11 @@ function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void
         <ArrowLeft size={16} /> Continue browsing
       </Button>
       <PageIntro title="Your cart" />
-      {!cart.lines.length ? (
+      {!cart.lines.length && cart.error ? (
+        <Failed error={cart.error} retry={cart.reload} />
+      ) : !cart.lines.length && (!session.ready || cart.loading) ? (
+        <CartSkeleton />
+      ) : !cart.lines.length ? (
         <div className="empty-state">
           <ShoppingBag size={42} />
           <h2>Your cart is empty</h2>
@@ -208,7 +223,7 @@ function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void
             {cart.lines.map((line) => (
               <article key={line.id}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {line.image ? <img src={line.image} alt="" /> : <span />}
+                {line.image ? <img src={line.image} alt="" /> : <span className={cart.menuLoading ? "skeleton" : undefined} />}
                 <div>
                   <small>{cart.from?.name}</small>
                   <h3>{line.name}</h3>
@@ -248,6 +263,62 @@ function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void
         </div>
       )}
     </main>
+  );
+}
+
+/** The cart's outline while it is being read. */
+function CartSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your cart" className="checkout-layout">
+      <div className="cart-items">
+        {[0, 1, 2].map((row) => (
+          <article key={row}>
+            <span className="skeleton" />
+            <div className="flex flex-col gap-2.5">
+              <div className="skeleton h-3 w-16" />
+              <div className="skeleton h-4 w-3/4" />
+              <div className="skeleton h-4 w-24" />
+            </div>
+            <div className="skeleton h-9 w-24 max-md:col-start-2" />
+          </article>
+        ))}
+      </div>
+      <SummarySkeleton />
+    </div>
+  );
+}
+
+function CheckoutSkeleton() {
+  return (
+    <div role="status" aria-label="Loading checkout" className="checkout-layout">
+      <div className="form-panel max-w-none! p-6!">
+        <div className="flex flex-col gap-4">
+          <div className="skeleton h-4 w-32" />
+          <div className="skeleton h-12" />
+          <div className="skeleton h-4 w-32" />
+          <div className="skeleton h-24" />
+          <div className="skeleton h-14" />
+          <div className="skeleton h-14" />
+          <div className="skeleton h-12 rounded-full!" />
+        </div>
+      </div>
+      <SummarySkeleton />
+    </div>
+  );
+}
+
+function SummarySkeleton() {
+  return (
+    <div className="order-summary">
+      <div className="flex-col gap-4">
+        <div className="skeleton h-6 w-40" />
+        <div className="skeleton h-10" />
+        <div className="skeleton h-4" />
+        <div className="skeleton h-4" />
+        <div className="skeleton h-4" />
+        <div className="skeleton h-12 rounded-full!" />
+      </div>
+    </div>
   );
 }
 
@@ -364,6 +435,7 @@ function OrderSummary({ checkOut }: { checkOut: () => void }) {
 }
 
 function DumaApp() {
+  useOldLinks();
   const route = useRoute();
   const commerce = useCommerce();
   const cart = commerce.cart.lines.reduce((sum, line) => sum + line.quantity, 0);
