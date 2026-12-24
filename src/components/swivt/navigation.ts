@@ -11,6 +11,7 @@ const customerPages = [
   "profile",
   "restaurant",
   "cart",
+  "checkout",
 ];
 
 function parseRoute(hash: string) {

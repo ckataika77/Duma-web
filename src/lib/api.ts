@@ -57,6 +57,8 @@ export async function api<T = unknown>(
   path: string,
   body?: object,
   signal?: AbortSignal,
+  /** Names the attempt, so sending it again can't do it twice. */
+  idempotencyKey?: string,
 ): Promise<Reply<T>> {
   const writes = method !== "GET";
   if (writes && !csrfToken()) await request(`${API_URL}/sanctum/csrf-cookie`, { signal });
@@ -65,6 +67,7 @@ export async function api<T = unknown>(
     const headers: Record<string, string> = { Accept: "application/json" };
     if (writes) headers["X-XSRF-TOKEN"] = csrfToken();
     if (writes) headers["Content-Type"] = "application/json";
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
     return request(`${API_URL}/api/v1/${path}`, {
       method,
       headers,
@@ -102,6 +105,36 @@ export async function api<T = unknown>(
     );
   }
   return json ?? { data: undefined as T };
+}
+
+/**
+ * Keeps one key for the same thing sent again, such as after a lost answer, and
+ * a new one for anything else. The API then does it once.
+ */
+export class Attempt {
+  private body = "";
+  private key = "";
+
+  async send<T>(path: string, body: object): Promise<Reply<T>> {
+    const text = JSON.stringify([path, body]);
+    if (!this.key || text !== this.body) this.key = crypto.randomUUID();
+    this.body = text;
+    try {
+      const reply = await api<T>("POST", path, body, undefined, this.key);
+      this.key = "";
+      return reply;
+    } catch (error) {
+      // Refused for good. Without an answer, it may still have been done.
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        this.key = "";
+        throw error;
+      }
+      throw new ApiError(
+        "We didn’t get an answer, so we don’t know if it went through. Try again: it won’t be done twice.",
+        error instanceof ApiError ? error.status : 0,
+      );
+    }
+  }
 }
 
 /** Reads every page of a list. */

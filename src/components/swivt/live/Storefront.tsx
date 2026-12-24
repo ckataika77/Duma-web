@@ -44,6 +44,7 @@ import { Dialog } from "../Dialog";
 import { clock, Failed, kilometres, kwacha, Loaded, moment, useApi } from "./kit";
 import { Coin, logoBack } from "./Coin";
 import { KitchenMap } from "./Map";
+import { TimeDialog, timeLabel } from "./Schedule";
 
 type Open = (slug: string) => void;
 
@@ -282,9 +283,11 @@ export const dishOf = (
   menu: BranchMenu,
   from: Dish["from"],
   quote?: Quote | null,
+  when: string | null = null,
 ): Dish => ({
   item,
   from,
+  when,
   channel:
     (!menu.branch.availability.delivery.accepting || quote?.eligible === false) &&
     menu.branch.availability.pickup.accepting
@@ -571,6 +574,9 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
   const [branchId, setBranchId] = useState<number | null>(null);
   const [category, setCategory] = useState<number | null>(null);
   const [hours, setHours] = useState(false);
+  const [timing, setTiming] = useState(false);
+  /** The time chosen here, until a cart from this branch has one. */
+  const [later, setLater] = useState<string | null>(null);
   const distance = (branch: KitchenDetail["branches"][number]) =>
     here && branch.latitude && branch.longitude
       ? Math.hypot(Number(branch.latitude) - here.lat, Number(branch.longitude) - here.lng)
@@ -581,7 +587,13 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
   const quote = useApi<Quote>(
     path && commerce.near ? `${path}/delivery-quote?${commerce.near}` : null,
   );
-  const menu = useApi<BranchMenu>(path && `${path}/menu`);
+  const { cart } = commerce;
+  const inCart = branch !== undefined && cart.from?.branchId === branch.id;
+  const when = inCart ? cart.when : later;
+  const menu = useApi<BranchMenu>(path && `${path}/menu${when ? `?scheduled_for=${when}` : ""}`);
+  const byPickup = inCart
+    ? cart.channel === "pickup"
+    : quote.data?.eligible === false && offersPickup(branch?.availability);
   const minimum = quote.data?.minimum_order_minor;
   return (
     <>
@@ -649,6 +661,7 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
                   onValueChange={(id) => {
                     setBranchId(id);
                     setCategory(null);
+                    setLater(null);
                   }}
                   items={kitchen.branches.map((item) => ({ value: item.id, label: branchName(item) }))}
                 >
@@ -672,6 +685,15 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
               >
                 {opening(branch.availability)} <ChevronDown />
               </Button>
+              {(branch.accepts_scheduled_orders || when) && (
+                <Button
+                  variant="link"
+                  className="h-auto p-0 font-normal text-muted-foreground"
+                  onClick={() => setTiming(true)}
+                >
+                  {when ? `For ${timeLabel(when)}` : "Order for later"} <ChevronDown />
+                </Button>
+              )}
               {offersPickup(branch.availability) && <span>Pickup available</span>}
               {minimum ? <span>Minimum {kwacha(minimum)}</span> : null}
             </div>
@@ -683,6 +705,15 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
         <Dialog title="Opening hours" close={() => setHours(false)}>
           <Hours path={path} />
         </Dialog>
+      )}
+      {timing && path && (
+        <TimeDialog
+          branch={path}
+          channel={byPickup ? "pickup" : "delivery"}
+          value={when}
+          choose={async (next) => (inCart ? cart.setWhen(next) : setLater(next))}
+          close={() => setTiming(false)}
+        />
       )}
       {branch ? (
         <Loaded from={menu}>
@@ -722,7 +753,7 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
                       <h2 className="text-lg lg:text-xl">{group.name}</h2>
                       {!group.in_window && (
                         <p className="text-sm text-muted-foreground">
-                          Not served at this time of day.
+                          Not served at {when ? "the time you chose" : "this time of day"}.
                         </p>
                       )}
                       <div className="grid md:grid-cols-2 md:gap-x-12">
@@ -737,6 +768,7 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
                                   data,
                                   { slug: kitchen.slug, name: kitchen.name, branchId: branch.id },
                                   quote.data,
+                                  when,
                                 ),
                               )
                             }

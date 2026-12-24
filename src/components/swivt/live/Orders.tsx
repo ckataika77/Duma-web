@@ -1,0 +1,516 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronRight, ReceiptText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
+import { api, Attempt } from "@/lib/api";
+import type { Network, Order, OrderStatus, OrderSummary, Payment } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { Dialog } from "../Dialog";
+import {
+  ApiForm,
+  Failed,
+  Field,
+  kwacha,
+  Loaded,
+  moment,
+  useApi,
+  useRepeat,
+  useToast,
+} from "./kit";
+import { timeLabel } from "./Schedule";
+import { useSession } from "./Session";
+
+const ended: OrderStatus[] = ["delivered", "delivery_failed", "rejected", "cancelled"];
+/** A collected pickup order is over; a delivery that was picked up is on its way. */
+const over = ({ status, channel }: Pick<Order, "status" | "channel">) =>
+  ended.includes(status) || (status === "picked_up" && channel === "pickup");
+
+const statusText = (status: OrderStatus, pickup: boolean) =>
+  ({
+    awaiting_payment: "Waiting for your payment",
+    pending: "Waiting for the restaurant",
+    accepted: "Accepted",
+    preparing: "Being prepared",
+    ready: pickup ? "Ready to collect" : "Ready to leave",
+    picked_up: pickup ? "Collected" : "On its way",
+    delivered: "Delivered",
+    delivery_failed: "Couldn’t be delivered",
+    rejected: "Not accepted",
+    cancelled: "Cancelled",
+  })[status];
+
+function OrderBadge({ order }: { order: Pick<Order, "status" | "channel"> }) {
+  const bad = ["delivery_failed", "rejected", "cancelled"].includes(order.status);
+  return (
+    <span className={cn("status-label", bad || order.status === "awaiting_payment" ? "waiting" : "good")}>
+      {statusText(order.status, order.channel === "pickup")}
+    </span>
+  );
+}
+
+/** Everything the account has ordered, the latest first. */
+export function Orders({ open, explore }: { open: (reference: string) => void; explore: () => void }) {
+  const [page, setPage] = useState(1);
+  const orders = useApi<OrderSummary[]>(`me/orders?per_page=20&page=${page}`);
+  useRepeat(orders.reload, orders.data?.some((order) => !over(order)) ? 20_000 : null);
+  const last = orders.meta?.last_page ?? 1;
+  return (
+    <Loaded from={orders}>
+      {(list) =>
+        list.length ? (
+          <>
+            <div className="ops-panel">
+              {list.map((order) => (
+                <button key={order.reference} className="live-row" onClick={() => open(order.reference)}>
+                  <div className="min-w-0">
+                    <h3>{order.restaurant.name}</h3>
+                    <p>
+                      {[
+                        `${order.item_count} ${order.item_count === 1 ? "item" : "items"}`,
+                        kwacha(order.total_minor),
+                        order.schedule
+                          ? `for ${timeLabel(order.schedule.scheduled_for)}`
+                          : moment(order.placed_at),
+                      ].join(" · ")}
+                    </p>
+                  </div>
+                  <span className="live-actions">
+                    <OrderBadge order={order} />
+                    <ChevronRight size={17} />
+                  </span>
+                </button>
+              ))}
+            </div>
+            {last > 1 && (
+              <div className="live-actions mt-4">
+                <Button variant="outline" size="action" disabled={page === 1} onClick={() => setPage(page - 1)}>
+                  Newer
+                </Button>
+                <Button variant="outline" size="action" disabled={page >= last} onClick={() => setPage(page + 1)}>
+                  Older
+                </Button>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="empty-state">
+            <ReceiptText />
+            <h2>No orders yet</h2>
+            <p>What you order will show here, so you can follow it.</p>
+            <Button size="pill" onClick={explore}>
+              Explore restaurants
+            </Button>
+          </div>
+        )
+      }
+    </Loaded>
+  );
+}
+
+/** One order: where it is, what is in it, and what can still be done. */
+export function OrderPage({
+  reference,
+  openRestaurant,
+}: {
+  reference: string;
+  openRestaurant: (slug: string) => void;
+}) {
+  const read = useApi<Order>(`me/orders/${encodeURIComponent(reference)}`);
+  const order = read.data;
+  // The API can't tell us about changes, so an open order is read again.
+  const owed = order?.payment?.refunds.some((refund) => refund.status === "owed");
+  useRepeat(
+    read.reload,
+    !order ? null : order.status === "awaiting_payment" ? 4_000 : over(order) ? (owed ? 30_000 : null) : 10_000,
+  );
+  if (read.error?.status === 404)
+    return (
+      <div className="empty-state">
+        <ReceiptText />
+        <h2>We can’t find this order</h2>
+        <p>It may belong to another account.</p>
+      </div>
+    );
+  return (
+    <Loaded from={read}>
+      {(data) => (
+        <>
+          {read.error && <Failed error={read.error} retry={read.reload} />}
+          <OrderView order={data} reload={read.reload} openRestaurant={openRestaurant} />
+        </>
+      )}
+    </Loaded>
+  );
+}
+
+function OrderView({
+  order,
+  reload,
+  openRestaurant,
+}: {
+  order: Order;
+  reload: () => void;
+  openRestaurant: (slug: string) => void;
+}) {
+  const toast = useToast();
+  const [asking, setAsking] = useState<"" | "cancel" | "dispute">("");
+  const pickup = order.channel === "pickup";
+  const { payment, delivery } = order;
+  const reason = order.events.findLast((event) => event.reason)?.reason;
+  // The owner decides these, and may give nothing back.
+  const disputable =
+    payment &&
+    order.status === "delivery_failed" &&
+    ["customer_unreachable", "customer_refused"].includes(order.delivery_failure_code ?? "") &&
+    !payment.refunds.length;
+  return (
+    <>
+      <div className="page-intro">
+        <h1>{statusText(order.status, pickup)}</h1>
+        <p>
+          {order.restaurant.name}, order {order.display_code}
+          {order.schedule && ` · for ${timeLabel(order.schedule.scheduled_for)}`}
+        </p>
+      </div>
+      <div className="checkout-layout">
+        <div className="ops-stack min-w-0">
+          {payment && <PaymentPanel order={order} payment={payment} reload={reload} />}
+          <Progress order={order} />
+          {["rejected", "cancelled"].includes(order.status) && reason && (
+            <p className="allergen-note">
+              {order.cancelled_by === "customer" ? "You wrote" : "The restaurant wrote"}: {reason}
+            </p>
+          )}
+          {order.status === "delivery_failed" && (
+            <p className="allergen-note">
+              {{
+                customer_unreachable: "Nobody could reach you at the address or by phone.",
+                address_not_found: "The address couldn’t be found.",
+                customer_refused: "The order was turned down at the door.",
+                payment_not_collected: "The order wasn’t paid for at the door.",
+              }[order.delivery_failure_code ?? ""] ?? "Something went wrong on the way."}
+              {disputable && " The restaurant decides within 48 hours what you get back."}
+            </p>
+          )}
+          <section className="ops-panel">
+            {order.lines.map((line) => (
+              <div className="live-row" key={line.line_number}>
+                <div className="min-w-0">
+                  <h3>
+                    {line.quantity} × {line.item.name}
+                  </h3>
+                  <p>
+                    {[
+                      line.variant.name,
+                      ...line.modifiers.flatMap((group) => group.options.map((option) => option.name)),
+                      line.instructions,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <b className="text-sm font-medium tabular-nums">{kwacha(line.line_total_minor)}</b>
+              </div>
+            ))}
+          </section>
+        </div>
+        <aside className="order-summary">
+          <h2>{pickup ? "Pickup" : "Delivery"}</h2>
+          <div>
+            <span>
+              {pickup
+                ? `${order.restaurant.name}, ${order.branch.name}`
+                : [delivery?.address_line, delivery?.area, delivery?.city]
+                    .filter((part, i, all) => part && all.indexOf(part) === i)
+                    .join(", ") || "Address removed"}
+              {order.note && (
+                <>
+                  <br />
+                  Your note: {order.note}
+                </>
+              )}
+            </span>
+          </div>
+          <div>
+            <span>Subtotal</span>
+            <b>{kwacha(order.subtotal_minor)}</b>
+          </div>
+          {!pickup && (
+            <div>
+              <span>Delivery fee</span>
+              <b>{order.delivery_fee_minor ? kwacha(order.delivery_fee_minor) : "Free"}</b>
+            </div>
+          )}
+          <div className="summary-total">
+            <span>{payment ? "Total" : over(order) ? "Total, in cash" : "To pay in cash"}</span>
+            <strong>{kwacha(order.total_minor)}</strong>
+          </div>
+          {(order.status === "pending" || order.status === "awaiting_payment") && (
+            <Button variant="outline" size="pill" onClick={() => setAsking("cancel")}>
+              Cancel order
+            </Button>
+          )}
+          {disputable && (
+            <Button variant="outline" size="pill" onClick={() => setAsking("dispute")}>
+              Disagree with the refund
+            </Button>
+          )}
+          {over(order) && (
+            <Button size="pill" onClick={() => openRestaurant(order.restaurant.slug)}>
+              Order again
+            </Button>
+          )}
+        </aside>
+      </div>
+      {asking && (
+        <Dialog
+          title={asking === "cancel" ? "Cancel this order?" : "Ask DumaBuy to look at it"}
+          close={() => setAsking("")}
+        >
+          <ApiForm
+            submit={asking === "cancel" ? "Cancel order" : "Send"}
+            send={async (values) => {
+              const text = values.text("reason");
+              try {
+                await api(
+                  "POST",
+                  `me/orders/${order.reference}/${asking === "cancel" ? "cancel" : "refund-dispute"}`,
+                  { reason: text || null },
+                );
+              } finally {
+                // The restaurant may have accepted it first.
+                reload();
+              }
+              toast(asking === "cancel" ? "Order cancelled" : "Sent to DumaBuy");
+              setAsking("");
+            }}
+          >
+            <p className="text-sm!">
+              {asking === "cancel"
+                ? payment?.status === "paid"
+                  ? "The restaurant hasn’t accepted it yet. What you paid goes back to the number you paid with."
+                  : "You can cancel until the restaurant accepts it."
+                : "If the restaurant decided to give nothing back and you think that’s wrong, say why. You can do this once."}
+            </p>
+            <Label>
+              {asking === "cancel" ? "Reason (optional)" : "What happened?"}
+              <Textarea name="reason" maxLength={200} required={asking === "dispute"} />
+            </Label>
+          </ApiForm>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** The steps to the food, with when each happened. */
+function Progress({ order }: { order: Order }) {
+  const pickup = order.channel === "pickup";
+  const reached = new Map(order.events.map((event) => [event.status, event.occurred_at]));
+  const steps: OrderStatus[] = [
+    ...(order.payment ? (["awaiting_payment"] as const) : []),
+    "pending",
+    "accepted",
+    "preparing",
+    "ready",
+    "picked_up",
+    ...(pickup ? [] : (["delivered"] as const)),
+  ];
+  const stopped = ["delivery_failed", "rejected", "cancelled"].includes(order.status);
+  // An order that ended early shows how far it came, and where it stopped.
+  const shown = stopped ? [...steps.filter((step) => reached.has(step)), order.status] : steps;
+  const at = shown.indexOf(order.status);
+  return (
+    <ol className="ops-panel p-6" aria-label="Progress">
+      {shown.map((step, i) => {
+        const done = i < at || (i === at && over(order) && !stopped);
+        const now = i === at && !done;
+        const time = reached.get(step);
+        return (
+          <li
+            key={step}
+            aria-current={now ? "step" : undefined}
+            className="relative flex gap-4 pb-6 last:pb-0"
+          >
+            {i < shown.length - 1 && (
+              <span className={cn("absolute top-6 bottom-0 left-[11px] w-0.5", i < at ? "bg-foreground" : "bg-border")} />
+            )}
+            <span
+              className={cn(
+                "relative grid size-6 shrink-0 place-items-center rounded-full border-2",
+                done && "border-foreground bg-foreground text-background",
+                now && "border-foreground bg-brand",
+                !done && !now && "border-border bg-card",
+              )}
+            >
+              {done && <Check className="size-3.5" strokeWidth={3} />}
+            </span>
+            <span className={cn("text-[15px] leading-6", i > at && "text-muted-foreground", now && "font-semibold")}>
+              {i < at && step === "awaiting_payment"
+                ? "Placed"
+                : i < at && step === "pending"
+                  ? "Sent to the restaurant"
+                  : statusText(step, pickup)}
+              {time && i <= at && (
+                <small className="block text-[13px] leading-5 font-normal text-muted-foreground tabular-nums">
+                  {moment(time)}
+                </small>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const networks: Record<Network, string> = {
+  airtel_money: "Airtel Money",
+  tnm_mpamba: "TNM Mpamba",
+};
+/** Which network a Malawian number is on: 099 and 098 are Airtel's, 088 and 089 TNM's. */
+const networkOf = (phone: string): Network =>
+  /^(\+?265|0)?8/.test(phone.replace(/[\s-]/g, "")) ? "tnm_mpamba" : "airtel_money";
+
+/** Pays for the order, or says how paying went and what is coming back. */
+function PaymentPanel({
+  order,
+  payment,
+  reload,
+}: {
+  order: Order;
+  payment: Payment;
+  reload: () => void;
+}) {
+  const own = useSession().user?.phone ?? "";
+  const attempt = useRef(new Attempt());
+  const charge = payment.charges.at(-1);
+  // The form goes away while a payment is under way, so what was typed is kept
+  // here. A last try from another number is never swapped for the account's own.
+  const [phone, setPhone] = useState(charge && !own.endsWith(charge.phone_last4) ? "" : own);
+  const [network, setNetwork] = useState<Network>(charge?.network ?? networkOf(own));
+  const left = useSecondsTo(payment.expires_at);
+  const waiting = charge?.status === "processing";
+  const inTime = left > 0;
+
+  return (
+    <section className="ops-panel" aria-live="polite">
+      {payment.status === "pending" && order.status === "awaiting_payment" && (
+        <>
+          <div className="ops-panel-heading pb-0!">
+            <div>
+              <h3>{waiting ? "Check your phone" : `Pay ${kwacha(payment.amount_minor)}`}</h3>
+              <p className="text-sm!">
+                {waiting
+                  ? `Enter your PIN in the ${networks[charge.network]} message on the number ending ${charge.phone_last4}. This page changes by itself when it’s paid.`
+                  : inTime
+                    ? "The restaurant gets your order once it’s paid."
+                    : "The time to pay has run out. We’re closing this order."}
+              </p>
+            </div>
+            {inTime && (
+              <strong className="text-xl font-semibold tabular-nums" aria-label="Time left to pay">
+                {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+              </strong>
+            )}
+          </div>
+          {payment.can_pay && inTime ? (
+            <ApiForm
+              submit="Pay now"
+              send={async (values) => {
+                await attempt.current.send(`me/orders/${order.reference}/payments`, {
+                  network,
+                  phone: values.text("phone"),
+                });
+                reload();
+              }}
+            >
+              {charge?.status === "failed" && (
+                <p className="form-error">
+                  The payment from the number ending {charge.phone_last4} didn’t go through. You can
+                  try again.
+                </p>
+              )}
+              <RadioGroup
+                aria-label="Pay with"
+                className="gap-0"
+                value={network}
+                onValueChange={(next) => setNetwork(next as Network)}
+              >
+                {(Object.keys(networks) as Network[]).map((one) => (
+                  <Label key={one} className="flex! min-h-12 items-center gap-3 text-[15px]! text-foreground!">
+                    <RadioGroupItem value={one} className="size-5 [&_[data-slot=radio-group-indicator]]:size-full" />
+                    {networks[one]}
+                  </Label>
+                ))}
+              </RadioGroup>
+              <Field
+                label="Number to pay from"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                maxLength={32}
+                defaultValue={phone}
+                placeholder="+265"
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  setNetwork(networkOf(event.target.value));
+                }}
+              />
+            </ApiForm>
+          ) : (
+            <div className="h-6" />
+          )}
+        </>
+      )}
+      {payment.status !== "pending" && (
+        <div className="ops-panel-heading">
+          <div>
+            <h3>
+              {payment.status === "paid"
+                ? `Paid ${kwacha(payment.amount_minor)}`
+                : payment.status === "verifying"
+                  ? "We’re checking your payment"
+                  : "Not paid"}
+            </h3>
+            <p className="text-sm!">
+              {payment.status === "paid"
+                ? charge && `With ${networks[charge.network]}, number ending ${charge.phone_last4}`
+                : payment.status === "verifying"
+                  ? "Your mobile money network hasn’t confirmed it yet. Don’t pay again: the order goes on by itself, or your money comes back."
+                  : charge?.status === "to_be_refunded" || charge?.status === "under_review"
+                    ? "Money arrived for this order after it closed. It goes back to you."
+                    : "This order was closed before it was paid."}
+            </p>
+          </div>
+        </div>
+      )}
+      {payment.refunds.map((refund) => (
+        <div className="live-row" key={refund.reference}>
+          <div>
+            <h3>Refund of {kwacha(refund.amount_minor)}</h3>
+            <p>
+              {refund.status === "paid"
+                ? "Sent to the number you paid with."
+                : "On its way to the number you paid with."}
+            </p>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function useSecondsTo(iso: string) {
+  const until = Date.parse(iso);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return Math.max(0, Math.ceil((until - now) / 1000));
+}

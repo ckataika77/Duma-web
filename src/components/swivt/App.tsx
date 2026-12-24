@@ -13,6 +13,9 @@ import { AuthDialog } from "./live/AuthDialog";
 import { CustomerHome } from "./live/Home";
 import { kwacha, NotYet, ToastProvider, useToast } from "./live/kit";
 import { SessionProvider, useSession } from "./live/Session";
+import { Checkout } from "./live/Checkout";
+import { OrderPage, Orders } from "./live/Orders";
+import { TimeDialog, timeLabel } from "./live/Schedule";
 import { chip, dishOf, Explore, RestaurantPage, Saved } from "./live/Storefront";
 import { placeText } from "./places";
 import { AccountPanel, BottomNav, Header, type CustomerPage } from "./shell";
@@ -40,7 +43,7 @@ function PageIntro({ title, copy }: { title: string; copy?: string }) {
 
 const pageText = {
   explore: ["Explore restaurants", "Find your next favourite from kitchens near you."],
-  orders: ["Your orders", "Track a delivery or bring back an old favourite."],
+  orders: ["Your orders", "What’s on its way, and what you had before."],
   offers: ["Offers", "Promotions from restaurants on DumaBuy."],
   saved: ["Saved restaurants", "Your shortcuts to the places you love."],
   profile: ["Your account", "Your details, addresses and devices."],
@@ -65,7 +68,35 @@ function CustomerSubPage({
     return (
       <RestaurantPage key={route.section} slug={route.section} back={() => setPage("explore")} />
     );
-  if (page === "cart") return <Cart explore={() => setPage("explore")} />;
+  if (page === "cart")
+    return <Cart explore={() => setPage("explore")} checkOut={() => setPage("checkout")} />;
+  if (page === "checkout" || (page === "orders" && route.section && session.user))
+    return (
+      <main className="subpage narrow-page">
+        <Button
+          variant="outline"
+          size="action"
+          className="back-link"
+          onClick={() => setPage(page === "orders" ? "orders" : "cart")}
+        >
+          <ArrowLeft size={16} /> {page === "orders" ? "All orders" : "Back to cart"}
+        </Button>
+        {page === "orders" ? (
+          <OrderPage key={route.section} reference={route.section} openRestaurant={openRestaurant} />
+        ) : session.user ? (
+          <>
+            <PageIntro title="Checkout" />
+            <Checkout
+              placed={(reference) => route.navigate("orders", reference)}
+              openAccount={() => route.navigate("profile", "Account settings")}
+              explore={() => setPage("explore")}
+            />
+          </>
+        ) : (
+          session.ready && <SignInPrompt />
+        )}
+      </main>
+    );
   if (page === "profile" && accountSections.some(([, title]) => title === route.section))
     return (
       <main className="subpage account-page">
@@ -99,9 +130,10 @@ function CustomerSubPage({
       <PageIntro title={title} copy={copy} />
       {page === "explore" && <Explore open={openRestaurant} />}
       {page === "orders" && (
-        <NotYet title="Ordering isn’t open yet">
-          Your orders will appear here once restaurants can take them on DumaBuy.
-        </NotYet>
+        <Orders
+          open={(reference) => route.navigate("orders", reference)}
+          explore={() => setPage("explore")}
+        />
       )}
       {page === "offers" && (
         <NotYet title="No offers yet">
@@ -140,7 +172,7 @@ function BusinessNote() {
   );
 }
 
-function Cart({ explore }: { explore: () => void }) {
+function Cart({ explore, checkOut }: { explore: () => void; checkOut: () => void }) {
   const commerce = useCommerce();
   const { cart } = commerce;
   const toast = useToast();
@@ -212,7 +244,7 @@ function Cart({ explore }: { explore: () => void }) {
               </article>
             ))}
           </section>
-          <OrderSummary />
+          <OrderSummary checkOut={checkOut} />
         </div>
       )}
     </main>
@@ -232,12 +264,14 @@ function SignInPrompt() {
   );
 }
 
-function OrderSummary() {
+function OrderSummary({ checkOut }: { checkOut: () => void }) {
   const { address, cart } = useCommerce();
   const { subtotal, fee, total, problem, channel } = cart;
   const session = useSession();
   const toast = useToast();
   const [choosing, setChoosing] = useState(false);
+  const [timing, setTiming] = useState(false);
+  const { from, when } = cart;
   const pickup = channel === "pickup";
   return (
     <aside className="order-summary">
@@ -273,6 +307,14 @@ function OrderSummary() {
           </Button>
         )}
       </div>
+      <div className="gap-4">
+        <span>{when ? `For ${timeLabel(when)}` : "As soon as possible"}</span>
+        {(cart.menu?.branch.accepts_scheduled_orders || when) && (
+          <Button variant="link" className="live-link h-auto px-0 py-0" onClick={() => setTiming(true)}>
+            {when ? "Change" : "Choose a time"}
+          </Button>
+        )}
+      </div>
       <div>
         <span>Subtotal</span>
         <b>{subtotal === null ? "–" : kwacha(subtotal)}</b>
@@ -288,12 +330,30 @@ function OrderSummary() {
         <strong>{total === null ? "–" : kwacha(total)}</strong>
       </div>
       {problem && <p className="form-error">{problem}</p>}
-      {session.ready && !session.user && (
-        <Button size="pill" onClick={() => session.openAuth("login")}>
-          Sign in to check out
+      {session.user ? (
+        <Button
+          size="pill"
+          disabled={cart.busy || Boolean(problem) || (!pickup && !address) || !cart.ready}
+          onClick={checkOut}
+        >
+          Check out
         </Button>
+      ) : (
+        session.ready && (
+          <Button size="pill" onClick={() => session.openAuth("login")}>
+            Sign in to check out
+          </Button>
+        )
       )}
-      <small>Ordering isn’t open yet, so you can’t check out for now.</small>
+      {timing && from && (
+        <TimeDialog
+          branch={`catalog/restaurants/${from.slug}/branches/${from.branchId}`}
+          channel={channel}
+          value={when}
+          choose={cart.setWhen}
+          close={() => setTiming(false)}
+        />
+      )}
       {choosing && (
         <Dialog title="Where should we deliver?" close={() => setChoosing(false)}>
           <AddressBook chosen={() => setChoosing(false)} />

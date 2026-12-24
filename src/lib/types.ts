@@ -48,9 +48,13 @@ export type ServerLine = {
   line_total_minor: number | null;
   refusal: { code: string; subject_id: number | null; message: string } | null;
 };
+/** A time the customer chose, or null for as soon as possible. */
+export type Schedule = { scheduled_for: string } | null;
 export type ServerCart = {
+  id: number;
   version: number;
   channel: Channel;
+  schedule: Schedule;
   restaurant: { slug: string; name: string };
   branch: Named;
   lines: ServerLine[];
@@ -62,7 +66,83 @@ export type ServerCart = {
     minimum_order_met: boolean | null;
     branch: Intake | null;
     delivery: (Quote & { address_id: number }) | null;
+    schedule: { valid: boolean; reason: string | null } | null;
   } | null;
+};
+
+/* Orders */
+
+export type OrderStatus =
+  | "awaiting_payment"
+  | "pending"
+  | "accepted"
+  | "preparing"
+  | "ready"
+  | "picked_up"
+  | "delivered"
+  | "delivery_failed"
+  | "rejected"
+  | "cancelled";
+export type OrderSummary = {
+  reference: string;
+  display_code: string;
+  status: OrderStatus;
+  channel: Channel;
+  restaurant: { slug: string; name: string };
+  branch: Named;
+  total_minor: number;
+  item_count: number;
+  placed_at: string;
+  schedule: Schedule;
+};
+export type Network = "airtel_money" | "tnm_mpamba";
+export type Payment = {
+  reference: string;
+  status: "pending" | "verifying" | "paid" | "closed";
+  amount_minor: number;
+  expires_at: string;
+  can_pay: boolean;
+  charges: {
+    reference: string;
+    status: "processing" | "failed" | "paid" | "to_be_refunded" | "under_review";
+    network: Network;
+    phone_last4: string;
+  }[];
+  refunds: { reference: string; amount_minor: number; reason: string; status: "paid" | "owed" }[];
+};
+export type Order = Omit<OrderSummary, "item_count"> & {
+  payment_method: "cash" | "online";
+  subtotal_minor: number;
+  delivery_fee_minor: number;
+  lines: {
+    line_number: number;
+    item: Named;
+    variant: Named;
+    modifiers: { group: Named; options: Named[] }[];
+    quantity: number;
+    line_total_minor: number;
+    instructions: string | null;
+  }[];
+  note: string | null;
+  contact: { phone: string | null };
+  /** Personal details are null once the API has removed them. */
+  delivery: {
+    address_line: string | null;
+    area: string | null;
+    city: string | null;
+    landmark: string | null;
+    instructions: string | null;
+  } | null;
+  cancelled_by: string | null;
+  delivery_failure_code: string | null;
+  events: {
+    status: OrderStatus;
+    actor: "customer" | "restaurant" | "system" | "administrator";
+    reason: string | null;
+    occurred_at: string;
+  }[];
+  /** Only for an order paid online. */
+  payment?: Payment;
 };
 
 /* Public catalogue */
@@ -93,6 +173,7 @@ export type CatalogBranch = {
   longitude: string | null;
   phone: string | null;
   preparation_minutes: number;
+  accepts_scheduled_orders: boolean;
   availability: Availability;
 };
 export type Period = { opens_at: string; closes_at: string };

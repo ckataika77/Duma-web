@@ -34,6 +34,11 @@ browser, including at phone width.
 - The API prices everything. Never send a price or total.
 - Cart changes send the cart's `version`. A 409 `stale_resource` means it was
   changed elsewhere: read it again and say so, never overwrite.
+- Placing an order and paying go through `Attempt` in `api.ts`, which keeps the
+  `Idempotency-Key` when the same thing is sent again after a lost answer.
+- `expected_total_minor` at checkout only confirms the total on screen; a 409
+  `price_changed` means it is different now.
+- The API sends no push. Open orders are read again with `useRepeat`.
 - An entry in `errors` isn't always text (cart lines send objects). Fall back
   to `message`.
 
@@ -52,6 +57,10 @@ In `.env.local`, which is gitignored. Never commit or print its values.
   (`#/customer/...`).
 - `cart.ts` (`useCart`): the account's cart, or one on the page for a guest,
   which joins the account's at sign-in. A cart holds one branch's food.
+- `live/Schedule.tsx`: choosing a time for later (`TimeDialog`). A cart keeps
+  its own time (`cart.when`); the restaurant page has one until there is a cart.
+- `live/Checkout.tsx`: contact, note and cash or online. `live/Orders.tsx`: the
+  list, one order, paying for it, cancelling and disagreeing with a refund.
 - `places.ts` (`usePlaces`): saved addresses, on the account or in the browser
   for a guest.
 - `stored.ts` (`useStored`): only for what the API can't store yet, such as
@@ -62,8 +71,9 @@ In `.env.local`, which is gitignored. Never commit or print its values.
 
 ## Waiting for the API
 
-Checkout, placing orders, order history and tracking, payments, offers and
-reviews have no endpoints. Check `../Duma_api/routes/api.php` before building
+Offers, reviews, rider tracking and saved restaurants have no endpoints. Nor can
+the API say beforehand whether online payment is on, so checkout learns it from
+`online_payment_unavailable`. Check `../Duma_api/routes/api.php` before building
 one, and until it is there show `NotYet`.
 
 ## Product and design rules

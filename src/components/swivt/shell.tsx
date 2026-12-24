@@ -34,7 +34,8 @@ export type CustomerPage =
   | "saved"
   | "profile"
   | "restaurant"
-  | "cart";
+  | "cart"
+  | "checkout";
 
 export function Logo({ className = "h-8" }: { className?: string }) {
   return (
@@ -54,7 +55,7 @@ const coin =
 
 /** Each tab, with the pages it stands for. */
 const tabs: [LucideIcon, string, CustomerPage, CustomerPage[]][] = [
-  [Compass, "Home", "home", ["home", "explore", "restaurant", "cart"]],
+  [Compass, "Home", "home", ["home", "explore", "restaurant", "cart", "checkout"]],
   [ReceiptText, "Orders", "orders", ["orders"]],
   [Tag, "Offers", "offers", ["offers"]],
   [Heart, "Saved", "saved", ["saved"]],

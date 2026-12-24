@@ -67,11 +67,13 @@ export function useApi<T>(path: string | null, every = false) {
       (reply) => setState({ path, turn, reply }),
       (error) => {
         if (stop.signal.aborted) return;
-        setState({
+        setState((before) => ({
           path,
           turn,
+          // An answer that is already on screen stays there.
+          reply: before.path === path ? before.reply : undefined,
           error: error instanceof ApiError ? error : new ApiError("Something went wrong.", 0),
-        });
+        }));
       },
     );
     return () => stop.abort();
@@ -87,6 +89,22 @@ export function useApi<T>(path: string | null, every = false) {
     refreshing: current !== undefined && current.turn !== turn,
     reload,
   };
+}
+
+/** Calls again every so often while the page is being looked at, and on coming back to it. */
+export function useRepeat(call: () => void, milliseconds: number | null) {
+  useEffect(() => {
+    if (!milliseconds) return;
+    const look = () => {
+      if (!document.hidden) call();
+    };
+    const timer = window.setInterval(look, milliseconds);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [call, milliseconds]);
 }
 
 export type Read<T> = Pick<ReturnType<typeof useApi<T>>, "data" | "error" | "reload">;

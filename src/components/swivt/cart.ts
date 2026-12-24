@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, type Method } from "@/lib/api";
+import { api, ApiError, Attempt, type Method } from "@/lib/api";
 import type {
   BranchMenu,
   Channel,
   MenuDish,
   ModifierChoice,
+  Order,
   Quote,
   ServerCart,
   ServerLine,
@@ -21,6 +22,8 @@ export type Dish = {
   from: Source;
   /** How it would reach the customer: pickup where the branch can't deliver to them. */
   channel: Channel;
+  /** When it is for, or null for as soon as possible. A cart from the same branch keeps its own time. */
+  when: string | null;
   /** The cart line being changed. Not set when adding. */
   line?: CartLine;
 };
@@ -76,6 +79,12 @@ const refusalText = (reason: string | null, name: string, channel: Channel) =>
       ? `${name} doesn’t offer ${channel}.`
       : `${name} isn’t taking orders right now.`;
 
+/** Why a chosen time can't be kept. */
+const timeText = (reason: string | null, name: string) =>
+  reason === "not_offered"
+    ? `${name} doesn’t take orders for later any more. Choose as soon as possible.`
+    : "The time you chose isn’t available any more. Choose another.";
+
 /** Says what went wrong with a cart in the customer's words. */
 function cartProblem(error: unknown, name: string, channel: Channel) {
   if (!(error instanceof ApiError)) return new ApiError("Something went wrong. Try again.", 0);
@@ -84,11 +93,14 @@ function cartProblem(error: unknown, name: string, channel: Channel) {
     return say("Your cart was changed on another device. Check it and try again.");
   if (error.code === "branch_not_accepting") return say(refusalText(error.reason, name, channel));
   if (error.code === "channel_not_offered") return say(refusalText("not_offered", name, channel));
+  if (error.code === "schedule_not_available") return say(timeText(error.reason, name));
+  if (error.code === "price_changed")
+    return say("The price has changed. Check the new total and order again.");
   if (error.status === 404) return say("That’s no longer on the menu.");
   return error;
 }
 
-type Guest = { from: Source; channel: Channel; lines: CartLine[] };
+type Guest = { from: Source; channel: Channel; when: string | null; lines: CartLine[] };
 
 /** The account's cart, which the API prices, or one on this page while nobody is signed in. */
 export function useCart(userId: number | undefined, addressId: number | null, near: string) {
@@ -100,6 +112,7 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
   /** Counts changes, so a read that started before one isn't shown after it. */
   const changes = useRef(0);
   const joining = useRef(false);
+  const attempt = useRef(new Attempt());
   const read = userId !== undefined && server?.user === userId;
   const cart = read ? server.cart : null;
 
@@ -116,10 +129,15 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
   );
   /** The branch's cart, in place of any other. */
   const cartAt = useCallback(
-    async (now: ServerCart | null, branchId: number, channel: Channel) =>
-      now?.branch.id === branchId
+    async (
+      now: ServerCart | null,
+      branch_id: number,
+      channel: Channel,
+      scheduled_for: string | null,
+    ) =>
+      now?.branch.id === branch_id
         ? now
-        : send("PUT", "cart", now?.version ?? null, { branch_id: branchId, channel }),
+        : send("PUT", "cart", now?.version ?? null, { branch_id, channel, scheduled_for }),
     [send],
   );
   /** Adds a dish, to the line that is already there for the same choices. */
@@ -152,11 +170,16 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
       if (!guest) return setServer({ user: userId, cart: now });
 
       // What was chosen before signing in goes into the account's cart.
-      const { from, channel, lines } = guest;
+      const { from, channel, when, lines } = guest;
       joining.current = true;
       changes.current++;
       try {
-        now = await cartAt(now, from.branchId, channel);
+        const before = now;
+        now = await cartAt(before, from.branchId, channel, when).catch((error) => {
+          if (!when || !(error instanceof ApiError) || error.status !== 422) throw error;
+          toast(cartProblem(error, from.name, channel).message);
+          return cartAt(before, from.branchId, channel, null);
+        });
         for (const { name, itemId, variant_id, modifiers, quantity, instructions } of lines)
           try {
             now = await put(now, itemId, { variant_id, modifiers, quantity, instructions });
@@ -180,10 +203,14 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
     ? { slug: cart.restaurant.slug, name: cart.restaurant.name, branchId: cart.branch.id }
     : (guest?.from ?? null);
   const channel: Channel = cart?.channel ?? guest?.channel ?? "delivery";
+  const when = (cart ? cart.schedule?.scheduled_for : guest?.when) ?? null;
+  const badTime = cart?.quote?.schedule?.valid === false ? cart.quote.schedule : null;
 
   // Says which sizes matter, and has the photos.
   const menu = useApi<BranchMenu>(
-    from ? `catalog/restaurants/${from.slug}/branches/${from.branchId}/menu` : null,
+    from
+      ? `catalog/restaurants/${from.slug}/branches/${from.branchId}/menu${when && !badTime ? `?scheduled_for=${when}` : ""}`
+      : null,
   );
   const dishes = menu.data?.categories.flatMap((category) => category.items) ?? [];
   const lines: CartLine[] = cart
@@ -222,6 +249,7 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
 
   const findProblem = () => {
     if (!from || !lines.length) return "";
+    if (badTime) return timeText(badTime.reason, from.name);
     if (branch && !branch.accepting) return refusalText(branch.reason, from.name, channel);
     if (lines.some((line) => line.refusal)) return "Change or remove what isn’t available.";
     if (!pickup && asked.error) return asked.error.message;
@@ -266,6 +294,8 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
     /** Its menu, for changing a line's choices. */
     menu: menu.data,
     channel,
+    /** When it is for, or null for as soon as possible. */
+    when,
     busy,
     /** Amounts in tambala; null where they can't be known yet. */
     subtotal,
@@ -274,10 +304,10 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
     /** What stands in the way of ordering this, or empty. */
     problem: findProblem(),
     /** Adds a dish, in place of a cart from another branch. */
-    add: async ({ item, from: source, channel: by }: Dish, choices: Choices, shown: Shown) => {
+    add: async ({ item, from: source, channel: by, when: at }: Dish, choices: Choices, shown: Shown) => {
       if (userId !== undefined)
         return change(
-          async (now) => put(await cartAt(now, source.branchId, by), item.id, choices),
+          async (now) => put(await cartAt(now, source.branchId, by, at), item.id, choices),
           source.name,
           by,
         );
@@ -292,7 +322,7 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
       };
       setGuest((now) => {
         if (now?.from.branchId !== source.branchId)
-          return { from: source, channel: by, lines: [added] };
+          return { from: source, channel: by, when: at, lines: [added] };
         const match = now.lines.find((one) => one.itemId === item.id && same(one, choices));
         const more = (one: CartLine) => ({
           ...one,
@@ -339,6 +369,56 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
         from?.name,
         next,
       );
+    },
+    setWhen: async (next: string | null) => {
+      if (next === when) return;
+      if (userId === undefined) return setGuest((now) => now && { ...now, when: next });
+      return change(
+        async (now) =>
+          now &&
+          send("PUT", "cart", now.version, {
+            branch_id: now.branch.id,
+            channel,
+            scheduled_for: next,
+          }),
+      );
+    },
+    /** Reads the account's cart again. */
+    reload: () => setTurn((value) => value + 1),
+    /** Whether the API has priced all of it, so it can be ordered. */
+    ready: typeof cart?.quote?.total_minor === "number" && !guest,
+    /** Orders what is in the cart, at the total that is on screen, and empties it. */
+    checkout: async (details: {
+      contact_phone: string | null;
+      note: string | null;
+      payment_method: Order["payment_method"];
+    }) => {
+      const total = cart?.quote?.total_minor;
+      if (!cart || userId === undefined || typeof total !== "number")
+        throw new ApiError("Your cart is still loading. Try again in a moment.", 0);
+      setBusy(true);
+      changes.current++;
+      try {
+        const { data: order } = await attempt.current.send<Order>("checkout", {
+          ...details,
+          cart_id: cart.id,
+          version: cart.version,
+          channel: cart.channel,
+          ...(cart.channel === "delivery" && { address_id: cart.quote?.delivery?.address_id }),
+          scheduled_for: when,
+          expected_total_minor: total,
+        });
+        setServer({ user: userId, cart: null });
+        return order;
+      } catch (error) {
+        // Shows what changed. Without an answer the cart stays, so the same
+        // order can be sent again.
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500)
+          setTurn((value) => value + 1);
+        throw cartProblem(error, from?.name ?? "The restaurant", channel);
+      } finally {
+        setBusy(false);
+      }
     },
   };
 }
