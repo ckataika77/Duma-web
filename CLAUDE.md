@@ -16,6 +16,11 @@ npx tsc --noEmit
 npm run build
 ```
 
+The API only accepts the site from the addresses in its `CORS_ALLOWED_ORIGINS`,
+locally `http://localhost:3000`. When that port is taken Next moves to another
+one and every request fails with "Can’t reach the Duma API". Free the port, or
+use `npm run dev -- -p 3000` to stop instead of moving.
+
 There are no automated tests, so run the last three and try the change in a
 browser, including at phone width.
 
@@ -39,6 +44,13 @@ browser, including at phone width.
 - `expected_total_minor` at checkout only confirms the total on screen; a 409
   `price_changed` means it is different now.
 - The API sends no push. Open orders are read again with `useRepeat`.
+- Placing an order turns the cart into the order, so the cart is empty from then
+  on. A mobile money order is placed before it is paid, and waits as
+  `awaiting_payment`.
+- The local payment provider is a pretend one that never answers by itself, so a
+  payment started there stays unpaid until it is settled by hand.
+- Never run the API's own tests (`php artisan test`, `composer test`) against a
+  local database in use: they empty it.
 - An entry in `errors` isn't always text (cart lines send objects). Fall back
   to `message`.
 
@@ -54,9 +66,15 @@ In `.env.local`, which is gitignored. Never commit or print its values.
 ## Structure (`src/components/swivt`)
 
 - `App.tsx` joins the pages; `navigation.ts` holds the addresses
-  (`/cart`, `/restaurant/kfc`), and `pages.ts` the pages there are.
+  (`/cart`, `/restaurant/kfc`), and `pages.ts` the pages there are. Move with
+  `useRoute().navigate`, which doesn't reload. Old `/#/customer/...` links still
+  open.
+- `src/app/(app)/layout.tsx` holds the app, not the page under it, so a guest's
+  cart stays when the page changes. A new page only needs its name in `pages.ts`.
 - `cart.ts` (`useCart`): the account's cart, or one on the page for a guest,
   which joins the account's at sign-in. A cart holds one branch's food.
+  `cart.loading` and `cart.error` say it isn't known yet: show a skeleton or
+  `Failed`, never "Your cart is empty".
 - `live/Schedule.tsx`: choosing a time for later (`TimeDialog`). A cart keeps
   its own time (`cart.when`); the restaurant page has one until there is a cart.
 - `live/Checkout.tsx`: contact, note and cash or online. `live/Orders.tsx`: the
