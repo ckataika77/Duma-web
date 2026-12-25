@@ -51,6 +51,9 @@ export const clock = (iso: string) =>
 
 /* Reading */
 
+/** How long [poll] waits for an answer before asking again, in milliseconds. */
+const PATIENCE = 30_000;
+
 /** Reads one API path, or every page of a list, and keeps the last answer on screen while it is read again. */
 export function useApi<T>(path: string | null, every = false) {
   const [state, setState] = useState<{
@@ -60,13 +63,21 @@ export function useApi<T>(path: string | null, every = false) {
     error?: ApiError;
   }>({ path: null, turn: 0 });
   const [turn, setTurn] = useState(0);
+  /** When the read under way began, or null when there is none. */
+  const began = useRef<number | null>(null);
   useEffect(() => {
     if (!path) return;
     const stop = new AbortController();
+    began.current = Date.now();
     (every ? apiAll<T>(path, stop.signal) : api<T>("GET", path, undefined, stop.signal)).then(
-      (reply) => setState({ path, turn, reply }),
+      (reply) => {
+        if (stop.signal.aborted) return;
+        began.current = null;
+        setState({ path, turn, reply });
+      },
       (error) => {
         if (stop.signal.aborted) return;
+        began.current = null;
         setState((before) => ({
           path,
           turn,
@@ -76,9 +87,15 @@ export function useApi<T>(path: string | null, every = false) {
         }));
       },
     );
-    return () => stop.abort();
+    return () => {
+      began.current = null;
+      stop.abort();
+    };
   }, [path, turn, every]);
   const reload = useCallback(() => setTurn((value) => value + 1), []);
+  const poll = useCallback(() => {
+    if (began.current === null || Date.now() - began.current > PATIENCE) reload();
+  }, [reload]);
   const current = path !== null && state.path === path ? state : undefined;
   return {
     data: current?.reply?.data,
@@ -88,6 +105,8 @@ export function useApi<T>(path: string | null, every = false) {
     /** Reading again while the old answer is still shown. */
     refreshing: current !== undefined && current.turn !== turn,
     reload,
+    /** Reads again for `useRepeat`: waits for the last answer, which a slow connection may still be bringing. */
+    poll,
   };
 }
 

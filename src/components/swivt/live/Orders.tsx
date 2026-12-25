@@ -56,9 +56,9 @@ function OrderBadge({ order }: { order: Pick<Order, "status" | "channel"> }) {
 /** The orders that are still going, unpaid ones too. Read again when [at], the page, changes. */
 export function useOpenOrders(at: string) {
   const { user } = useSession();
-  const { data, reload } = useApi<OrderSummary[]>(user ? "me/orders?per_page=50" : null);
+  const { data, reload, poll } = useApi<OrderSummary[]>(user ? "me/orders?per_page=50" : null);
   const open = data?.filter((order) => !over(order)) ?? [];
-  useRepeat(reload, open.length ? 20_000 : null);
+  useRepeat(poll, open.length ? 20_000 : null);
   const before = useRef(at);
   useEffect(() => {
     if (before.current === at) return;
@@ -118,7 +118,7 @@ export function ChangeOrder({
 export function Orders({ open, explore }: { open: (reference: string) => void; explore: () => void }) {
   const [page, setPage] = useState(1);
   const orders = useApi<OrderSummary[]>(`me/orders?per_page=20&page=${page}`);
-  useRepeat(orders.reload, orders.data?.some((order) => !over(order)) ? 20_000 : null);
+  useRepeat(orders.poll, orders.data?.some((order) => !over(order)) ? 20_000 : null);
   const last = orders.meta?.last_page ?? 1;
   return (
     <Loaded from={orders}>
@@ -188,7 +188,7 @@ export function OrderPage({
   // The API can't tell us about changes, so an open order is read again.
   const owed = order?.payment?.refunds.some((refund) => refund.status === "owed");
   useRepeat(
-    read.reload,
+    read.poll,
     !order ? null : order.status === "awaiting_payment" ? 4_000 : over(order) ? (owed ? 30_000 : null) : 10_000,
   );
   if (read.error?.status === 404)
@@ -486,7 +486,7 @@ function PaymentPanel({
               <p className="text-sm!">
                 {waiting
                   ? `Enter your PIN in the ${networks[charge.network]} message on the number ending ${charge.phone_last4}. This page changes by itself when it’s paid.`
-                  : inTime
+                  : payment.can_pay || inTime
                     ? "The restaurant gets your order once it’s paid."
                     : "The time to pay has run out. We’re closing this order."}
               </p>
@@ -497,7 +497,8 @@ function PaymentPanel({
               </strong>
             )}
           </div>
-          {payment.can_pay && inTime ? (
+          {/* The API says whether it can still be paid: this device's clock may be wrong. */}
+          {payment.can_pay ? (
             <ApiForm
               submit="Pay now"
               send={async (values) => {
