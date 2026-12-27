@@ -262,7 +262,8 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
     if (!pickup && asked.error) return asked.error.message;
     if (!pickup && quote && !quote.eligible) return `${from.name} doesn’t deliver to this address.`;
     if (subtotal !== null && subtotal < minimum)
-      return `${from.name} takes ${channel} orders from ${kwacha(minimum)}.`;
+      // The total on screen includes the fee, which doesn’t count here.
+      return `Add ${kwacha(minimum - subtotal)} more food to check out. ${from.name}’s minimum for ${channel} is ${kwacha(minimum)}${pickup ? "" : ", not counting the delivery fee"}.`;
     return "";
   };
 
