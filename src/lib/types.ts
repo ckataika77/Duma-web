@@ -132,17 +132,40 @@ export type Order = Omit<OrderSummary, "item_count"> & {
     city: string | null;
     landmark: string | null;
     instructions: string | null;
+    latitude: number | null;
+    longitude: number | null;
   } | null;
   cancelled_by: string | null;
   delivery_failure_code: string | null;
   events: {
     status: OrderStatus;
-    actor: "customer" | "restaurant" | "system" | "administrator";
+    actor: "customer" | "restaurant" | "rider" | "system" | "administrator";
     reason: string | null;
     occurred_at: string;
   }[];
   /** Only for an order paid online. */
   payment?: Payment;
+};
+
+/** The DumaBuy rider bringing an order. There is none when the restaurant delivers it itself. */
+export type Ride = {
+  status:
+    | "no_platform_rider"
+    | "rider_assigned"
+    | "on_the_way"
+    | "problem"
+    | "rider_changed"
+    | "failed"
+    | "delivered";
+  rider: {
+    display_name: string;
+    vehicle: { type: string; registration: string | null };
+    /** Null until they have the food, and again once it is over. */
+    phone: string | null;
+  } | null;
+  position: { latitude: number; longitude: number; age_seconds: number; is_current: boolean } | null;
+  delivery_code: string | null;
+  arrived_at: string | null;
 };
 
 /* Public catalogue */

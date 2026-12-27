@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, ReceiptText } from "lucide-react";
+import { Check, ChevronRight, Phone, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, Attempt } from "@/lib/api";
-import type { Network, Order, OrderStatus, OrderSummary, Payment } from "@/lib/types";
+import type { Network, Order, OrderStatus, OrderSummary, Payment, Ride } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCommerce } from "../Commerce";
 import { Dialog } from "../Dialog";
@@ -22,6 +22,7 @@ import {
   useRepeat,
   useToast,
 } from "./kit";
+import { RiderMap } from "./Map";
 import { timeLabel } from "./Schedule";
 import { useSession } from "./Session";
 
@@ -250,6 +251,7 @@ function OrderView({
       <div className="checkout-layout">
         <div className="ops-stack min-w-0">
           {payment && <PaymentPanel order={order} payment={payment} reload={reload} />}
+          {!pickup && ridden.includes(order.status) && <RiderPanel key={order.status} order={order} />}
           <Progress order={order} />
           {["rejected", "cancelled"].includes(order.status) && reason && (
             <p className="allergen-note">
@@ -383,6 +385,90 @@ function OrderView({
         </Dialog>
       )}
     </>
+  );
+}
+
+/** Nobody is sent before the restaurant has said yes. */
+const ridden: OrderStatus[] = ["accepted", "preparing", "ready", "picked_up", "delivered", "delivery_failed"];
+
+const vehicles: Record<string, string> = {
+  on_foot: "On foot",
+  bicycle: "Bicycle",
+  motorcycle: "Motorbike",
+  car: "Car",
+};
+
+/** Kilometres between two points, close enough for a town. */
+const apart = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+  111.32 * Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180));
+
+/** Who brings the order, how far they are, and the code they ask for. Nothing when the restaurant delivers it. */
+function RiderPanel({ order }: { order: Order }) {
+  const { data, poll } = useApi<Ride>(`me/orders/${order.reference}/delivery`);
+  useRepeat(poll, over(order) ? null : 10_000);
+  if (!data) return null;
+  if (data.status === "rider_changed" && !over(order))
+    return (
+      <p className="allergen-note">
+        Your rider had to stop. {order.restaurant.name} is finishing this delivery.
+      </p>
+    );
+  const { rider, position, delivery_code: code } = data;
+  if (!rider) return null;
+  const { latitude, longitude } = order.delivery ?? {};
+  const home = latitude && longitude ? { lat: Number(latitude), lng: Number(longitude) } : null;
+  const at = position && { lat: position.latitude, lng: position.longitude };
+  const km = at && home ? apart(at, home) : null;
+  const minutes = Math.floor((position?.age_seconds ?? 0) / 60);
+  const said =
+    data.status === "rider_assigned"
+      ? `Collects your order from ${order.restaurant.name}`
+      : data.status === "on_the_way"
+        ? data.arrived_at
+          ? "Is at your door"
+          : km === null
+            ? "Is on the way to you"
+            : (km < 1 ? `${Math.round(km * 100) * 10} m away` : `${km.toFixed(1)} km away`) +
+              (minutes ? `, ${minutes} min ago` : "")
+        : data.status === "problem"
+          ? "Couldn’t hand it over and is taking it back"
+          : data.status === "delivered"
+            ? "Brought your order"
+            : "Tried to bring your order";
+  return (
+    <section className="ops-panel" aria-label="Your rider">
+      {at && home && <RiderMap rider={at} home={home} />}
+      <div className="live-row">
+        <div className="min-w-0" aria-live="polite">
+          <h3>{rider.display_name}</h3>
+          <p>{said}</p>
+          <p>
+            {[vehicles[rider.vehicle.type], rider.vehicle.registration].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        {rider.phone && (
+          <Button
+            variant="outline"
+            size="action"
+            nativeButton={false}
+            render={<a href={`tel:${rider.phone}`} aria-label={`Call ${rider.display_name}`} />}
+          >
+            <Phone size={16} /> Call
+          </Button>
+        )}
+      </div>
+      {code && (
+        <div className="live-row">
+          <p>Give {rider.display_name} this code once you have your food, not before.</p>
+          <strong
+            className="text-2xl font-semibold tracking-[0.15em] tabular-nums"
+            aria-label={`Delivery code ${code.split("").join(" ")}`}
+          >
+            {code}
+          </strong>
+        </div>
+      )}
+    </section>
   );
 }
 

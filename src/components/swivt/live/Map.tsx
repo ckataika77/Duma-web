@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Home, MapPin } from "lucide-react";
+import { Bike, Home, MapPin } from "lucide-react";
 import type { KitchenCard } from "@/lib/types";
 import { loadMaps, MAPS_REFUSED, type Fix, type Point } from "@/lib/maps";
 import { useCommerce } from "../Commerce";
@@ -140,6 +140,51 @@ export function KitchenMap({
             <Home className="size-[18px]" />
           </span>
         </Spot>
+      )}
+    </div>
+  );
+}
+
+/** Where the rider is on the way to the door. Shows nothing when there is no map. */
+export function RiderMap({ rider, home }: { rider: Point; home: Point }) {
+  const { box, map, failed } = useGoogleMap(home, 14);
+  const frame = JSON.stringify([rider, home]);
+  useEffect(() => {
+    if (!map) return;
+    const bounds = new google.maps.LatLngBounds();
+    (JSON.parse(frame) as Point[]).forEach((point) => bounds.extend(point));
+    map.fitBounds(bounds, 56);
+    // At the door both are on one spot, a few metres up.
+    const settle = google.maps.event.addListenerOnce(map, "idle", () => {
+      if ((map.getZoom() ?? 0) > 16) map.setZoom(16);
+    });
+    return () => settle.remove();
+  }, [map, frame]);
+  if (failed) return null;
+  return (
+    <div className="relative h-[220px] bg-muted">
+      <div ref={box} className="size-full" role="region" aria-label="Map of where your rider is" />
+      {map && (
+        <>
+          <Spot map={map} lat={home.lat} lng={home.lng}>
+            <span
+              role="img"
+              aria-label="Your delivery address"
+              className="grid size-9 place-items-center rounded-full border-2 border-card bg-foreground text-background shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
+            >
+              <Home className="size-4" />
+            </span>
+          </Spot>
+          <Spot map={map} lat={rider.lat} lng={rider.lng}>
+            <span
+              role="img"
+              aria-label="Your rider"
+              className="grid size-10 place-items-center rounded-full border-2 border-card bg-brand text-black shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
+            >
+              <Bike className="size-[18px]" />
+            </span>
+          </Spot>
+        </>
       )}
     </div>
   );

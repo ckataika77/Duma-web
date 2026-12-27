@@ -92,7 +92,7 @@ In `.env.local`, which is gitignored. Never commit or print its values.
 
 ## Waiting for the API
 
-Offers, reviews, rider tracking and saved restaurants have no endpoints. Nor can
+Offers, reviews and saved restaurants have no endpoints. Nor can
 the API say beforehand whether online payment is on, so checkout learns it from
 `online_payment_unavailable`. Check `../Duma_api/routes/api.php` before building
 one, and until it is there show `NotYet`.
