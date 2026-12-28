@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Check, Clock3, RefreshCw } from "lucide-react";
+import { Check, Clock3, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -312,6 +312,25 @@ export function ApiForm({
   );
 }
 
+/** A password, hidden until its eye is pressed. */
+function PasswordInput(props: React.ComponentProps<"input">) {
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <span className="relative block w-full">
+      <Input {...props} type={shown ? "text" : "password"} autoCapitalize="none" spellCheck={false} className="pr-12" />
+      <button
+        type="button"
+        aria-label={shown ? "Hide password" : "Show password"}
+        onClick={() => setShown(!shown)}
+        className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-[14px] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+      >
+        <Icon className="size-5" aria-hidden />
+      </button>
+    </span>
+  );
+}
+
 type FieldProps = { label: string; name: string; hint?: string };
 
 export function Field({
@@ -326,7 +345,18 @@ export function Field({
     <Label className="leading-normal">
       {label}
       {optional && " (optional)"}
-      <Input name={name} required={!optional} aria-invalid={Boolean(problem)} {...input} />
+      {input.type === "password" ? (
+        <PasswordInput
+          name={name}
+          required={!optional}
+          aria-invalid={Boolean(problem)}
+          // Otherwise the eye's name would be read as part of the field's.
+          aria-label={[label, problem || hint].filter(Boolean).join(". ")}
+          {...input}
+        />
+      ) : (
+        <Input name={name} required={!optional} aria-invalid={Boolean(problem)} {...input} />
+      )}
       {(problem || hint) && <small className={problem ? "form-error" : ""}>{problem || hint}</small>}
     </Label>
   );
