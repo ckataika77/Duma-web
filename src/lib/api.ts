@@ -47,7 +47,8 @@ async function request(url: string, init: RequestInit) {
     return await fetch(url, { ...init, credentials: "include" });
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new ApiError(`Can’t reach the Duma API at ${API_URL}. Check that it is running.`, 0);
+    console.error(`Can’t reach the Duma API at ${API_URL}.`, error);
+    throw new ApiError("Can’t reach DumaBuy. Check your connection and try again.", 0);
   }
 }
 
@@ -92,7 +93,7 @@ export async function api<T = unknown>(
     throw new ApiError(
       response.status === 429
         ? "Too many tries. Wait a minute and try again."
-        : json?.message || "The Duma API could not do that. Try again.",
+        : json?.message || "Something went wrong. Try again.",
       response.status,
       json?.code,
       // Errors about cart lines aren't text: the message speaks for them.

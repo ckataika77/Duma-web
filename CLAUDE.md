@@ -18,7 +18,7 @@ npm run build
 
 The API only accepts the site from the addresses in its `CORS_ALLOWED_ORIGINS`,
 locally `http://localhost:3000`. When that port is taken Next moves to another
-one and every request fails with "Can’t reach the Duma API". Free the port, or
+one and every request fails with "Can’t reach DumaBuy". Free the port, or
 use `npm run dev -- -p 3000` to stop instead of moving.
 
 There are no automated tests, so run the last three and try the change in a
