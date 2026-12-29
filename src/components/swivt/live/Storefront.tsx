@@ -581,7 +581,12 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
     here && branch.latitude && branch.longitude
       ? Math.hypot(Number(branch.latitude) - here.lat, Number(branch.longitude) - here.lng)
       : Infinity;
-  const nearest = [...kitchen.branches].sort((a, b) => (here ? distance(a) - distance(b) : 0))[0];
+  // Without an address, a branch in Blantyre comes first.
+  const elsewhere = (branch: KitchenDetail["branches"][number]) =>
+    Number(branch.city?.trim().toLowerCase() !== "blantyre");
+  const nearest = [...kitchen.branches].sort((a, b) =>
+    here ? distance(a) - distance(b) : elsewhere(a) - elsewhere(b),
+  )[0];
   const branch = kitchen.branches.find((item) => item.id === branchId) ?? nearest;
   const path = branch ? `catalog/restaurants/${kitchen.slug}/branches/${branch.id}` : null;
   const quote = useApi<Quote>(

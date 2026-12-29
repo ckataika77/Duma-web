@@ -8,7 +8,8 @@ import { loadMaps, MAPS_REFUSED, type Fix, type Point } from "@/lib/maps";
 import { useCommerce } from "../Commerce";
 import { Coin } from "./Coin";
 
-const lilongwe: Point = { lat: -13.9626, lng: 33.7741 };
+/** Where a map starts while there is no address. */
+const blantyre: Point = { lat: -15.7861, lng: 35.0058 };
 
 /* Quiet, like the map in the app: streets and places stay, buses and trains go. */
 const styles: google.maps.MapTypeStyle[] = [
@@ -81,20 +82,21 @@ export function KitchenMap({
   open: (slug: string) => void;
 }) {
   const { address } = useCommerce();
-  const { box, map, failed } = useGoogleMap(address ?? lilongwe, 12);
+  const { box, map, failed } = useGoogleMap(address ?? blantyre, 12);
   const spots = kitchens.flatMap((item) =>
     item.best_branch?.latitude && item.best_branch.longitude
       ? [{ item, lat: Number(item.best_branch.latitude), lng: Number(item.best_branch.longitude) }]
       : [],
   );
   // Without an address the restaurants are all over Malawi, where their pins
-  // would cover each other: start on the city with the most of them.
+  // would cover each other: start on Blantyre, or else the city with the most.
   const inCity = (city?: string | null) => spots.filter((one) => one.item.best_branch?.city === city);
+  const home = spots.filter((one) => one.item.best_branch?.city?.trim().toLowerCase() === "blantyre");
   const busiest = spots
     .map((one) => inCity(one.item.best_branch?.city))
     .reduce((most, one) => (one.length > most.length ? one : most), []);
   const frame = JSON.stringify(
-    (address ? [...spots, address] : busiest).map(({ lat, lng }) => ({ lat, lng })),
+    (address ? [...spots, address] : home.length ? home : busiest).map(({ lat, lng }) => ({ lat, lng })),
   );
   useEffect(() => {
     const points: Point[] = JSON.parse(frame);
@@ -203,9 +205,9 @@ export function PinMap({
   pick: (point: Point) => void;
   unavailable: () => void;
 }) {
-  const { box, map, failed } = useGoogleMap(point ?? lilongwe, point ? 17 : 12);
+  const { box, map, failed } = useGoogleMap(point ?? blantyre, point ? 17 : 12);
   /** The middle of the map as last known, so only a real move counts as choosing. */
-  const middle = useRef<Point>(point ?? lilongwe);
+  const middle = useRef<Point>(point ?? blantyre);
   const tell = useRef({ pick, unavailable });
   useEffect(() => {
     tell.current = { pick, unavailable };
