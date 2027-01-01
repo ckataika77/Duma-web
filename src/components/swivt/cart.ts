@@ -410,15 +410,37 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
       let missing = 0;
       await change(
         async (now) => {
-          if (now) await api("DELETE", "cart", { version: now.version });
+          // Nothing is taken out of the cart until there is something to put in.
+          const { slug } = order.restaurant;
+          const menu = await api<BranchMenu>(
+            "GET",
+            `catalog/restaurants/${slug}/branches/${order.branch.id}/menu`,
+          ).catch((error) => {
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          });
+          const dishes = menu?.data.categories.flatMap((category) => category.items) ?? [];
+          const left = order.lines.some(({ item, variant }) =>
+            dishes.some(
+              (dish) =>
+                dish.id === item.id &&
+                dish.available &&
+                dish.variants.some((one) => one.id === variant.id && one.available),
+            ),
+          );
+          if (!left) throw new ApiError("None of these dishes are on the menu now.", 0);
+          // Another branch's cart is replaced in one step; this branch's would keep its dishes.
+          const same = now?.branch.id === order.branch.id;
+          if (now && same) await api("DELETE", "cart", { version: now.version });
+          const before = same ? null : now;
           let next = await cartAt(
-            null,
+            before,
             order.branch.id,
             order.channel,
             at && Date.parse(at) > Date.now() ? at : null,
           ).catch((error) => {
             if (!at || !(error instanceof ApiError) || error.status !== 422) throw error;
-            return cartAt(null, order.branch.id, order.channel, null);
+            return cartAt(before, order.branch.id, order.channel, null);
           });
           for (const { item, variant, modifiers, quantity, instructions } of order.lines)
             try {

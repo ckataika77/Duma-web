@@ -178,6 +178,7 @@ function CustomerSubPage({
         <Orders
           open={(reference) => route.navigate("orders", reference)}
           explore={() => setPage("explore")}
+          openCart={() => setPage("cart")}
         />
       )}
       {page === "notifications" && (

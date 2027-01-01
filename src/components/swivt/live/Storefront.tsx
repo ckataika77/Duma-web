@@ -532,15 +532,31 @@ export function Saved({ open, explore }: { open: Open; explore: () => void }) {
     );
   return (
     <Loaded from={kitchens}>
-      {(all) => (
-        <div className={grid}>
-          {[...all, ...(far.data ?? []).filter((one) => !all.some((item) => item.slug === one.slug))]
-            .filter((item) => saved.includes(item.slug))
-            .map((item) => (
-              <RestaurantCard key={item.slug} item={item} open={open} />
-            ))}
-        </div>
-      )}
+      {(all) => {
+        const shown = [
+          ...all,
+          ...(far.data ?? []).filter((one) => !all.some((item) => item.slug === one.slug)),
+        ].filter((item) => saved.includes(item.slug));
+        const gone = saved.length - shown.length;
+        return (
+          <>
+            <div className={grid}>
+              {shown.map((item) => (
+                <RestaurantCard key={item.slug} item={item} open={open} />
+              ))}
+              {gone > 0 && far.loading && <div className="skeleton h-[230px] md:h-[300px]" />}
+            </div>
+            {gone > 0 && far.error && <Failed error={far.error} retry={far.reload} />}
+            {gone > 0 && !far.loading && !far.error && (
+              <p role="status" className="mt-6 text-sm text-muted-foreground">
+                {gone === 1
+                  ? "One saved restaurant isn’t on DumaBuy right now."
+                  : `${gone} saved restaurants aren’t on DumaBuy right now.`}
+              </p>
+            )}
+          </>
+        );
+      }}
     </Loaded>
   );
 }

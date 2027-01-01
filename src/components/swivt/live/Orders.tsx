@@ -92,21 +92,36 @@ export function ChangeOrder({
 }
 
 /** Fills the cart with a past order's dishes, asking first when something else is in it. */
-function Reorder({ order, openCart }: { order: Order; openCart: () => void }) {
+function Reorder({
+  order,
+  openCart,
+  small = false,
+}: {
+  /** One from the list is read in full first. */
+  order: Order | OrderSummary;
+  openCart: () => void;
+  small?: boolean;
+}) {
   const { cart } = useCommerce();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const fill = async () => {
-    const missing = await cart.refill(order);
+    const full =
+      "lines" in order
+        ? order
+        : (await api<Order>("GET", `me/orders/${encodeURIComponent(order.reference)}`)).data;
+    const missing = await cart.refill(full);
     toastMissing(toast, missing);
     openCart();
   };
   return (
     <>
       <Button
-        size="pill"
-        disabled={busy || cart.busy}
+        size={small ? "action" : "pill"}
+        variant={small ? "outline" : undefined}
+        aria-label={small ? `Reorder from ${order.restaurant.name}` : undefined}
+        disabled={busy || cart.busy || cart.loading}
         onClick={async () => {
           if (cart.lines.length) return setAsking(true);
           setBusy(true);
@@ -144,7 +159,15 @@ function toastMissing(toast: (message: string) => void, missing: number) {
 }
 
 /** Everything the account has ordered, the latest first, in the phone app's two groups. */
-export function Orders({ open, explore }: { open: (reference: string) => void; explore: () => void }) {
+export function Orders({
+  open,
+  explore,
+  openCart,
+}: {
+  open: (reference: string) => void;
+  explore: () => void;
+  openCart: () => void;
+}) {
   const [page, setPage] = useState(1);
   const orders = useApi<OrderSummary[]>(`me/orders?per_page=20&page=${page}`);
   useRepeat(orders.poll, orders.data?.some((order) => !over(order)) ? 20_000 : null);
@@ -164,8 +187,11 @@ export function Orders({ open, explore }: { open: (reference: string) => void; e
                     <h2 className="mb-3 text-lg font-semibold">{title}</h2>
                     <div className="ops-panel">
                       {orders.map((order) => (
-                        <button key={order.reference} className="live-row" onClick={() => open(order.reference)}>
-                          <div className="min-w-0">
+                        <div key={order.reference} className="live-row">
+                          <button
+                            className={cn("min-w-0 flex-1 text-left", over(order) && "max-md:basis-full")}
+                            onClick={() => open(order.reference)}
+                          >
                             <h3>{order.restaurant.name}</h3>
                             <p>
                               {[
@@ -176,12 +202,21 @@ export function Orders({ open, explore }: { open: (reference: string) => void; e
                                   : moment(order.placed_at),
                               ].join(" · ")}
                             </p>
-                          </div>
+                          </button>
                           <span className="live-actions">
                             <OrderBadge order={order} />
-                            <ChevronRight size={17} />
+                            {over(order) && <Reorder order={order} openCart={openCart} small />}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-hidden
+                              tabIndex={-1}
+                              onClick={() => open(order.reference)}
+                            >
+                              <ChevronRight size={17} />
+                            </Button>
                           </span>
-                        </button>
+                        </div>
                       ))}
                     </div>
                   </section>
