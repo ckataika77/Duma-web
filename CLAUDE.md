@@ -78,6 +78,11 @@ In `.env.local`, which is gitignored. Never commit or print its values.
   `Failed`, never "Your cart is empty".
 - `useOpenOrders` (`live/Orders.tsx`): orders in progress, for the count on the
   Orders tab.
+- `live/News.tsx` (`useNews`): notifications, made from the `events` of the 10
+  latest orders because the API keeps none. The phone app has the same rule
+  (`AppStore.notifications`) and the same words for a status (`live/orderText.ts`
+  here, `Order.headlineAt` there). Change both. Which were read stays in the
+  browser.
 - `live/Schedule.tsx`: choosing a time for later (`TimeDialog`). A cart keeps
   its own time (`cart.when`); the restaurant page has one until there is a cart.
 - `live/Checkout.tsx`: contact, note and cash or online. `live/Orders.tsx`: the
@@ -92,7 +97,7 @@ In `.env.local`, which is gitignored. Never commit or print its values.
 
 ## Waiting for the API
 
-Offers, reviews and saved restaurants have no endpoints. Nor can
+Offers, reviews, saved restaurants and notifications have no endpoints. Nor can
 the API say beforehand whether online payment is on, so checkout learns it from
 `online_payment_unavailable`. Check `../Duma_api/routes/api.php` before building
 one, and until it is there show `NotYet`.

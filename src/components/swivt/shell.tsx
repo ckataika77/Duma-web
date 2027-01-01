@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import {
   ArrowRight,
+  Bell,
   ChevronRight,
   Compass,
   Heart,
@@ -30,9 +31,11 @@ export type CustomerPage =
   | "home"
   | "explore"
   | "orders"
+  | "notifications"
   | "offers"
   | "saved"
   | "profile"
+  | "help"
   | "restaurant"
   | "cart"
   | "checkout";
@@ -60,7 +63,7 @@ const tabs: [LucideIcon, string, CustomerPage, CustomerPage[]][] = [
   [Tag, "Offers", "offers", ["offers"]],
   [Heart, "Saved", "saved", ["saved"]],
 ];
-const phoneTabs: typeof tabs = [...tabs, [UserRound, "Account", "profile", ["profile"]]];
+const phoneTabs: typeof tabs = [...tabs, [UserRound, "Account", "profile", ["profile", "help"]]];
 
 const tabLabel = (label: string, orders: number) =>
   label === "Orders" && orders ? `Orders, ${orders} in progress` : label;
@@ -87,12 +90,15 @@ function watchScroll(onChange: () => void) {
 /** Clear at rest, frosted glass once the page scrolls under it. */
 export function Header({
   cart,
+  news,
   orders,
   page,
   setPage,
   openPanel,
 }: {
   cart: number;
+  /** Notifications that weren't read. */
+  news: number;
   /** Orders in progress. */
   orders: number;
   page: CustomerPage;
@@ -144,6 +150,20 @@ export function Header({
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <DeliverTo className="mr-2 hidden w-[190px] lg:flex" />
+          {session.user && (
+            <button
+              onClick={() => setPage("notifications")}
+              aria-label={news ? `Notifications, ${news} unread` : "Notifications"}
+              aria-current={page === "notifications" ? "page" : undefined}
+              className={coin}
+            >
+              <Bell className="size-5" strokeWidth={1.75} />
+              <CountBadge
+                count={news}
+                className="-top-1 -right-1 h-[22px] min-w-[22px] border-2 border-background text-[11px]"
+              />
+            </button>
+          )}
           <button
             onClick={() => setPage("cart")}
             aria-label={cart ? `Cart, ${cart} ${cart === 1 ? "item" : "items"}` : "Cart"}
@@ -224,9 +244,11 @@ export function AccountPanel({
   open,
   close,
   goProfile,
+  goHelp,
 }: {
   open: boolean;
   close: () => void;
+  goHelp: () => void;
   goProfile: (section: string) => void;
 }) {
   const session = useSession();
@@ -242,10 +264,10 @@ export function AccountPanel({
           </SheetDescription>
         </SheetHeader>
           <div className="flex flex-col p-2">
-            {["Account settings", "Addresses"].map((label) => (
+            {["Account settings", "Addresses", "Help"].map((label) => (
               <button
                 key={label}
-                onClick={() => goProfile(label)}
+                onClick={() => (label === "Help" ? goHelp() : goProfile(label))}
                 className="flex h-12 items-center gap-3 rounded-[14px] px-3 text-left text-[15px] transition-colors duration-150 hover:bg-muted"
               >
                 {label}

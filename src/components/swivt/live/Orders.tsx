@@ -23,30 +23,12 @@ import {
   useToast,
 } from "./kit";
 import { RiderMap } from "./Map";
+import { failed, headline, over, statusText } from "./orderText";
 import { timeLabel } from "./Schedule";
 import { useSession } from "./Session";
 
-const ended: OrderStatus[] = ["delivered", "delivery_failed", "rejected", "cancelled"];
-/** A collected pickup order is over; a delivery that was picked up is on its way. */
-const over = ({ status, channel }: Pick<Order, "status" | "channel">) =>
-  ended.includes(status) || (status === "picked_up" && channel === "pickup");
-
-const statusText = (status: OrderStatus, pickup: boolean) =>
-  ({
-    awaiting_payment: "Waiting for your payment",
-    pending: "Waiting for the restaurant",
-    accepted: "Accepted",
-    preparing: "Being prepared",
-    ready: pickup ? "Ready to collect" : "Ready to leave",
-    picked_up: pickup ? "Collected" : "On its way",
-    delivered: "Delivered",
-    delivery_failed: "Couldn’t be delivered",
-    rejected: "Not accepted",
-    cancelled: "Cancelled",
-  })[status];
-
 function OrderBadge({ order }: { order: Pick<Order, "status" | "channel"> }) {
-  const bad = ["delivery_failed", "rejected", "cancelled"].includes(order.status);
+  const bad = failed(order.status);
   return (
     <span className={cn("status-label", bad || order.status === "awaiting_payment" ? "waiting" : "good")}>
       {statusText(order.status, order.channel === "pickup")}
@@ -54,7 +36,7 @@ function OrderBadge({ order }: { order: Pick<Order, "status" | "channel"> }) {
   );
 }
 
-/** The orders that are still going, unpaid ones too. Read again when [at], the page, changes. */
+/** The latest orders, and those still going, unpaid ones too. Read again when [at], the page, changes. */
 export function useOpenOrders(at: string) {
   const { user } = useSession();
   const { data, reload, poll } = useApi<OrderSummary[]>(user ? "me/orders?per_page=50" : null);
@@ -66,7 +48,7 @@ export function useOpenOrders(at: string) {
     before.current = at;
     reload();
   }, [at, reload]);
-  return { open, reload };
+  return { latest: data, open, reload };
 }
 
 /** Cancels an order that isn't paid and puts its dishes back in the cart, which placing it had emptied. */
@@ -92,13 +74,7 @@ export function ChangeOrder({
           if (order.status === "awaiting_payment") await api("POST", `${path}/cancel`, { reason: null });
           else if (order.status !== "cancelled")
             throw new ApiError("This order is paid, so it stays as it is.", 0);
-          const missing = await cart.refill(order);
-          if (missing)
-            toast(
-              missing === 1
-                ? "One dish isn’t on the menu now and was left out"
-                : `${missing} dishes aren’t on the menu now and were left out`,
-            );
+          toastMissing(toast, await cart.refill(order));
           changed();
         }}
       >
@@ -115,7 +91,59 @@ export function ChangeOrder({
   );
 }
 
-/** Everything the account has ordered, the latest first. */
+/** Fills the cart with a past order's dishes, asking first when something else is in it. */
+function Reorder({ order, openCart }: { order: Order; openCart: () => void }) {
+  const { cart } = useCommerce();
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fill = async () => {
+    const missing = await cart.refill(order);
+    toastMissing(toast, missing);
+    openCart();
+  };
+  return (
+    <>
+      <Button
+        size="pill"
+        disabled={busy || cart.busy}
+        onClick={async () => {
+          if (cart.lines.length) return setAsking(true);
+          setBusy(true);
+          try {
+            await fill();
+          } catch (error) {
+            toast(error instanceof Error ? error.message : "Try again.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "One moment" : "Reorder"}
+      </Button>
+      {asking && (
+        <Dialog title="Replace your cart?" close={() => setAsking(false)}>
+          <ApiForm submit="Replace cart" send={fill}>
+            <p className="text-sm!">
+              Your cart has dishes from {cart.from?.name ?? "a restaurant"}. Reordering clears them.
+            </p>
+          </ApiForm>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function toastMissing(toast: (message: string) => void, missing: number) {
+  if (missing)
+    toast(
+      missing === 1
+        ? "One dish isn’t on the menu now and was left out"
+        : `${missing} dishes aren’t on the menu now and were left out`,
+    );
+}
+
+/** Everything the account has ordered, the latest first, in the phone app's two groups. */
 export function Orders({ open, explore }: { open: (reference: string) => void; explore: () => void }) {
   const [page, setPage] = useState(1);
   const orders = useApi<OrderSummary[]>(`me/orders?per_page=20&page=${page}`);
@@ -126,28 +154,39 @@ export function Orders({ open, explore }: { open: (reference: string) => void; e
       {(list) =>
         list.length ? (
           <>
-            <div className="ops-panel">
-              {list.map((order) => (
-                <button key={order.reference} className="live-row" onClick={() => open(order.reference)}>
-                  <div className="min-w-0">
-                    <h3>{order.restaurant.name}</h3>
-                    <p>
-                      {[
-                        `${order.item_count} ${order.item_count === 1 ? "item" : "items"}`,
-                        kwacha(order.total_minor),
-                        order.schedule
-                          ? `for ${timeLabel(order.schedule.scheduled_for)}`
-                          : moment(order.placed_at),
-                      ].join(" · ")}
-                    </p>
-                  </div>
-                  <span className="live-actions">
-                    <OrderBadge order={order} />
-                    <ChevronRight size={17} />
-                  </span>
-                </button>
-              ))}
-            </div>
+            {[
+              { title: "Active", orders: list.filter((order) => !over(order)) },
+              { title: "Past", orders: list.filter(over) },
+            ].map(
+              ({ title, orders }) =>
+                orders.length > 0 && (
+                  <section key={title} className="mb-8">
+                    <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+                    <div className="ops-panel">
+                      {orders.map((order) => (
+                        <button key={order.reference} className="live-row" onClick={() => open(order.reference)}>
+                          <div className="min-w-0">
+                            <h3>{order.restaurant.name}</h3>
+                            <p>
+                              {[
+                                `${order.item_count} ${order.item_count === 1 ? "item" : "items"}`,
+                                kwacha(order.total_minor),
+                                order.schedule
+                                  ? `for ${timeLabel(order.schedule.scheduled_for)}`
+                                  : moment(order.placed_at),
+                              ].join(" · ")}
+                            </p>
+                          </div>
+                          <span className="live-actions">
+                            <OrderBadge order={order} />
+                            <ChevronRight size={17} />
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ),
+            )}
             {last > 1 && (
               <div className="live-actions mt-4">
                 <Button variant="outline" size="action" disabled={page === 1} onClick={() => setPage(page - 1)}>
@@ -242,7 +281,7 @@ function OrderView({
   return (
     <>
       <div className="page-intro">
-        <h1>{statusText(order.status, pickup)}</h1>
+        <h1>{headline(order, order.status)}</h1>
         <p>
           {order.restaurant.name}, order {order.display_code}
           {order.schedule && ` · for ${timeLabel(order.schedule.scheduled_for)}`}
@@ -338,9 +377,12 @@ function OrderView({
             </Button>
           )}
           {over(order) && (
-            <Button size="pill" onClick={() => openRestaurant(order.restaurant.slug)}>
-              Order again
-            </Button>
+            <>
+              <Reorder order={order} openCart={openCart} />
+              <Button variant="outline" size="pill" onClick={() => openRestaurant(order.restaurant.slug)}>
+                See the menu
+              </Button>
+            </>
           )}
         </aside>
       </div>
@@ -485,7 +527,7 @@ function Progress({ order }: { order: Order }) {
     "picked_up",
     ...(pickup ? [] : (["delivered"] as const)),
   ];
-  const stopped = ["delivery_failed", "rejected", "cancelled"].includes(order.status);
+  const stopped = failed(order.status);
   // An order that ended early shows how far it came, and where it stopped.
   const shown = stopped ? [...steps.filter((step) => reached.has(step)), order.status] : steps;
   const at = shown.indexOf(order.status);

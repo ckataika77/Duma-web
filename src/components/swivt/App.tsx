@@ -14,6 +14,8 @@ import { CustomerHome } from "./live/Home";
 import { Failed, kwacha, NotYet, ToastProvider, useToast } from "./live/kit";
 import { SessionProvider, useSession } from "./live/Session";
 import { Checkout } from "./live/Checkout";
+import { Help } from "./live/Help";
+import { News, useNews } from "./live/News";
 import { ChangeOrder, OrderPage, Orders, useOpenOrders } from "./live/Orders";
 import { TimeDialog, timeLabel } from "./live/Schedule";
 import { chip, dishOf, Explore, RestaurantPage, Saved } from "./live/Storefront";
@@ -24,6 +26,7 @@ import { Dialog } from "./Dialog";
 import {
   ArrowLeft,
   ChevronRight,
+  CircleHelp,
   MapPin,
   Minus,
   Plus,
@@ -45,9 +48,11 @@ function PageIntro({ title, copy }: { title: string; copy?: string }) {
 const pageText = {
   explore: ["Explore restaurants", "Find your next favourite from kitchens near you."],
   orders: ["Your orders", "What’s on its way, and what you had before."],
+  notifications: ["Notifications", "What happened to your latest orders."],
   offers: ["Offers", "Promotions from restaurants on DumaBuy."],
   saved: ["Saved restaurants", "Your shortcuts to the places you love."],
   profile: ["Your account", "Your details, addresses and devices."],
+  help: ["Help", "Common questions about ordering, paying and refunds."],
 };
 const accountSections: [LucideIcon, string, string][] = [
   [MapPin, "Addresses", "Where your food goes"],
@@ -59,11 +64,13 @@ function CustomerSubPage({
   setPage,
   openRestaurant,
   unpaid,
+  news,
   readOrders,
 }: {
   page: Exclude<CustomerPage, "home">;
   /** The latest order still to be paid for. */
   unpaid?: OpenOrder;
+  news: ReturnType<typeof useNews>;
   /** Reads the open orders again. */
   readOrders: () => void;
   setPage: (v: CustomerPage) => void;
@@ -148,12 +155,19 @@ function CustomerSubPage({
     );
   const [title, copy] = pageText[page];
   // Anyone can look around. What belongs to one person needs an account.
-  if (!session.user && (page === "orders" || page === "saved" || page === "profile"))
+  if (!session.user && ["orders", "notifications", "saved", "profile"].includes(page))
     return (
       <main className="subpage listing-page">
         <PageIntro title={title} copy={copy} />
         {session.ready && <SignInPrompt />}
-        {page === "profile" && <BusinessNote />}
+        {page === "profile" && (
+          <>
+            <div className="settings-grid">
+              <HelpLink open={() => setPage("help")} />
+            </div>
+            <BusinessNote />
+          </>
+        )}
       </main>
     );
   return (
@@ -166,6 +180,10 @@ function CustomerSubPage({
           explore={() => setPage("explore")}
         />
       )}
+      {page === "notifications" && (
+        <News news={news} open={(reference) => route.navigate("orders", reference)} />
+      )}
+      {page === "help" && <Help />}
       {page === "offers" && (
         <NotYet title="No offers yet">
           Restaurant promotions will appear here once they’re available.
@@ -185,11 +203,25 @@ function CustomerSubPage({
                 <ChevronRight size={17} />
               </button>
             ))}
+            <HelpLink open={() => setPage("help")} />
           </div>
           <BusinessNote />
         </>
       )}
     </main>
+  );
+}
+
+function HelpLink({ open }: { open: () => void }) {
+  return (
+    <button onClick={open}>
+      <CircleHelp size={21} />
+      <span>
+        <b>Help</b>
+        <small>Common questions</small>
+      </span>
+      <ChevronRight size={17} />
+    </button>
   );
 }
 
@@ -496,13 +528,14 @@ function DumaApp() {
   const commerce = useCommerce();
   const cart = commerce.cart.lines.reduce((sum, line) => sum + line.quantity, 0);
   const page = route.page as CustomerPage;
-  const { open: orders, reload: readOrders } = useOpenOrders(`${route.page}/${route.section}`);
+  const { latest, open: orders, reload: readOrders } = useOpenOrders(`${route.page}/${route.section}`);
+  const news = useNews(latest);
   const setPage = (next: CustomerPage) => route.navigate(next);
   const [panel, setPanel] = useState(false);
   const openRestaurant = (slug: string) => route.navigate("restaurant", slug);
   return (
     <div className="app duma">
-      <Header cart={cart} orders={orders.length} page={page} setPage={setPage} openPanel={() => setPanel(true)} />
+      <Header cart={cart} news={news.unread} orders={orders.length} page={page} setPage={setPage} openPanel={() => setPanel(true)} />
       {page === "home" ? (
         <CustomerHome openRestaurant={openRestaurant} explore={() => setPage("explore")} />
       ) : (
@@ -511,6 +544,7 @@ function DumaApp() {
           setPage={setPage}
           openRestaurant={openRestaurant}
           unpaid={orders.find((order) => order.status === "awaiting_payment")}
+          news={news}
           readOrders={readOrders}
         />
       )}
@@ -521,6 +555,10 @@ function DumaApp() {
         goProfile={(section) => {
           setPanel(false);
           route.navigate("profile", section);
+        }}
+        goHelp={() => {
+          setPanel(false);
+          setPage("help");
         }}
       />
       {commerce.dish && <ProductDetails key={commerce.dish.line?.id ?? commerce.dish.item.id} />}
