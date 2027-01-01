@@ -11,11 +11,12 @@ import { AccountSettings } from "./live/Account";
 import { AddressBook } from "./live/Addresses";
 import { AuthDialog } from "./live/AuthDialog";
 import { CustomerHome } from "./live/Home";
-import { Failed, kwacha, NotYet, ToastProvider, useToast } from "./live/kit";
+import { Failed, kwacha, ToastProvider, useToast } from "./live/kit";
 import { SessionProvider, useSession } from "./live/Session";
 import { Checkout } from "./live/Checkout";
 import { Help } from "./live/Help";
 import { News, useNews } from "./live/News";
+import { CouponBox, Offers } from "./live/Offers";
 import { ChangeOrder, OrderPage, Orders, useOpenOrders } from "./live/Orders";
 import { TimeDialog, timeLabel } from "./live/Schedule";
 import { chip, dishOf, Explore, RestaurantPage, Saved } from "./live/Storefront";
@@ -49,7 +50,7 @@ const pageText = {
   explore: ["Explore restaurants", "Find your next favourite from kitchens near you."],
   orders: ["Your orders", "What’s on its way, and what you had before."],
   notifications: ["Notifications", "What happened to your latest orders."],
-  offers: ["Offers", "Promotions from restaurants on DumaBuy."],
+  offers: ["Offers", "Coupons from restaurants on DumaBuy."],
   saved: ["Saved restaurants", "Your shortcuts to the places you love."],
   profile: ["Your account", "Your details, addresses and devices."],
   help: ["Help", "Common questions about ordering, paying and refunds."],
@@ -186,9 +187,7 @@ function CustomerSubPage({
       )}
       {page === "help" && <Help />}
       {page === "offers" && (
-        <NotYet title="No offers yet">
-          Restaurant promotions will appear here once they’re available.
-        </NotYet>
+        <Offers open={openRestaurant} explore={() => setPage("explore")} />
       )}
       {page === "saved" && <Saved open={openRestaurant} explore={() => setPage("explore")} />}
       {page === "profile" && (
@@ -485,6 +484,7 @@ function OrderSummary({ checkOut }: { checkOut: () => void }) {
           <b>{fee === null ? "–" : fee ? kwacha(fee) : "Free"}</b>
         </div>
       )}
+      <CouponBox />
       <div className="summary-total">
         <span>Total</span>
         <strong>{total === null ? "–" : kwacha(total)}</strong>

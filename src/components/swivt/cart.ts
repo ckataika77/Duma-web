@@ -253,6 +253,8 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
   const fee = pickup ? 0 : quote?.eligible ? quote.fee_minor : null;
   const minimum = (pickup ? cart?.quote?.minimum_order_minor : quote?.minimum_order_minor) ?? 0;
   const branch = cart?.quote?.branch;
+  const coupon = cart?.quote?.coupon ?? null;
+  const discount = coupon?.discount_minor ?? 0;
 
   const findProblem = () => {
     if (!from || !lines.length) return "";
@@ -314,7 +316,10 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
     /** Amounts in tambala; null where they can't be known yet. */
     subtotal,
     fee,
-    total: subtotal === null ? null : subtotal + (fee ?? 0),
+    /** The account's coupon, and what it takes off the food. */
+    coupon,
+    discount,
+    total: subtotal === null ? null : subtotal + (fee ?? 0) - discount,
     /** What stands in the way of ordering this, or empty. */
     problem: findProblem(),
     /** Adds a dish, in place of a cart from another branch. */
@@ -397,6 +402,15 @@ export function useCart(userId: number | undefined, addressId: number | null, ne
           }),
       );
     },
+    /** Uses a coupon, in place of any other, or takes it off. Only for an account's cart. */
+    setCoupon: (code: string | null) =>
+      change(async (now) =>
+        now
+          ? code === null
+            ? send("DELETE", "cart/coupon", now.version)
+            : send("PUT", "cart/coupon", now.version, { code })
+          : now,
+      ),
     /** Reads the account's cart again. */
     reload: () => {
       setFailed(null);

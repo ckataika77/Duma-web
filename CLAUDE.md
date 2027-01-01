@@ -89,6 +89,10 @@ In `.env.local`, which is gitignored. Never commit or print its values.
   list, one order, paying for it, cancelling and disagreeing with a refund.
 - `places.ts` (`usePlaces`): saved addresses, on the account or in the browser
   for a guest.
+- `live/Offers.tsx`: the coupons restaurants list, and the cart's coupon box. The
+  API decides what a coupon is worth; `quote.coupon.refusal` says why it takes
+  nothing off. A guest signs in first. `live/Reviews.tsx`: ratings, a
+  restaurant's reviews, and writing one on a received order (`order.review`).
 - `stored.ts` (`useStored`): only for what the API can't store yet, such as
   saved restaurants.
 - `live/kit.tsx`: shared pieces (`useApi`, `Loaded`, `Failed`, `ApiForm`,
@@ -97,7 +101,7 @@ In `.env.local`, which is gitignored. Never commit or print its values.
 
 ## Waiting for the API
 
-Offers, reviews, saved restaurants and notifications have no endpoints. Nor can
+Saved restaurants and notifications have no endpoints. Nor can
 the API say beforehand whether online payment is on, so checkout learns it from
 `online_payment_unavailable`. Check `../Duma_api/routes/api.php` before building
 one, and until it is there show `NotYet`.

@@ -44,6 +44,8 @@ import { Dialog } from "../Dialog";
 import { clock, Failed, kilometres, kwacha, Loaded, moment, useApi } from "./kit";
 import { Coin, logoBack } from "./Coin";
 import { KitchenMap } from "./Map";
+import { KitchenOffers } from "./Offers";
+import { RatingMark, reviewCount, ReviewsDialog } from "./Reviews";
 import { TimeDialog, timeLabel } from "./Schedule";
 
 type Open = (slug: string) => void;
@@ -216,7 +218,10 @@ export function RestaurantCard({ item, open }: { item: KitchenCard; open: Open }
         />
       </div>
       <div className="flex flex-col gap-0.5 p-3 md:p-4">
-        <h3 className="text-[15px] leading-snug md:text-base">{item.name}</h3>
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="min-w-0 text-[15px] leading-snug md:text-base">{item.name}</h3>
+          <RatingMark rating={item.rating} />
+        </div>
         <p className="truncate text-[13px] text-muted-foreground">
           {[
             ...(quote?.eligible ? [`${quote.estimated_minutes} min`] : []),
@@ -591,6 +596,7 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
   const [category, setCategory] = useState<number | null>(null);
   const [hours, setHours] = useState(false);
   const [timing, setTiming] = useState(false);
+  const [reading, setReading] = useState(false);
   /** The time chosen here, until a cart from this branch has one. */
   const [later, setLater] = useState<string | null>(null);
   const distance = (branch: KitchenDetail["branches"][number]) =>
@@ -647,6 +653,15 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
         <p className="mt-1 text-[15px] text-muted-foreground">
           {kitchen.cuisines.map((cuisine) => cuisine.name).join(" · ")}
         </p>
+        {kitchen.rating && (
+          <Button
+            variant="link"
+            className="mt-2 h-11 gap-2 px-3 text-foreground"
+            onClick={() => setReading(true)}
+          >
+            <RatingMark rating={kitchen.rating} /> {reviewCount(kitchen.rating.count)}
+          </Button>
+        )}
         {kitchen.description && (
           <p className="mt-3 max-w-xl text-[15px] leading-6 text-[#5e5d55]">{kitchen.description}</p>
         )}
@@ -720,7 +735,11 @@ function KitchenMenu({ kitchen, back }: { kitchen: KitchenDetail; back: () => vo
             </div>
           </>
         )}
+        <KitchenOffers slug={kitchen.slug} />
       </section>
+      {reading && (
+        <ReviewsDialog slug={kitchen.slug} name={kitchen.name} close={() => setReading(false)} />
+      )}
       {quote.error && <Failed error={quote.error} retry={quote.reload} />}
       {hours && path && (
         <Dialog title="Opening hours" close={() => setHours(false)}>

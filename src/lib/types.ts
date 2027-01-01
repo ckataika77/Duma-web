@@ -61,6 +61,8 @@ export type ServerCart = {
   quote: {
     subtotal_minor: number | null;
     delivery_fee_minor: number | null;
+    /** Only when the cart has one. The total is already less its discount. */
+    coupon?: CartCoupon;
     total_minor: number | null;
     minimum_order_minor: number | null;
     minimum_order_met: boolean | null;
@@ -68,6 +70,15 @@ export type ServerCart = {
     delivery: (Quote & { address_id: number }) | null;
     schedule: { valid: boolean; reason: string | null } | null;
   } | null;
+};
+
+/** What a cart's coupon takes off, or why it takes nothing. */
+export type CartCoupon = {
+  code: string;
+  /** Null while the food can't be priced. */
+  discount_minor: number | null;
+  minimum_order_minor: number;
+  refusal: { code: string; message: string } | null;
 };
 
 /* Orders */
@@ -114,6 +125,8 @@ export type Order = Omit<OrderSummary, "item_count"> & {
   payment_method: "cash" | "online";
   subtotal_minor: number;
   delivery_fee_minor: number;
+  /** Only when a coupon was used. */
+  discount?: { code: string; amount_minor: number };
   lines: {
     line_number: number;
     item: Named;
@@ -145,7 +158,22 @@ export type Order = Omit<OrderSummary, "item_count"> & {
   }[];
   /** Only for an order paid online. */
   payment?: Payment;
+  /** Only for an order that was handed over; null until it is reviewed. */
+  review?: OrderReview | null;
 };
+
+type ReviewContent = {
+  restaurant_rating: number;
+  food_rating: number;
+  delivery_rating: number | null;
+  comment: string | null;
+  reply: { body: string; at: string } | null;
+  created_at: string;
+};
+/** The customer's own. */
+export type OrderReview = ReviewContent & { hidden: boolean };
+/** As anyone sees it. The name is null once the API has removed it. */
+export type RestaurantReview = ReviewContent & { id: number; author: string | null };
 
 /** The DumaBuy rider bringing an order. There is none when the restaurant delivers it itself. */
 export type Ride = {
@@ -204,6 +232,20 @@ export type BranchDetail = CatalogBranch & {
   weekly_hours: { day_of_week: number; periods: Period[] }[];
   special_hours: { dates: { date: string; closed: boolean; periods: Period[] }[] };
 };
+/** The average of the visible reviews. */
+export type Rating = { average: number; count: number };
+/** A coupon a restaurant shows to everyone. */
+export type Offer = {
+  code: string;
+  type: "percent" | "fixed";
+  percent: number | null;
+  amount_minor: number | null;
+  max_discount_minor: number | null;
+  minimum_order_minor: number;
+  currency: string;
+  ends_at: string | null;
+  restaurant: { slug: string; name: string; logo_url: string | null };
+};
 export type Cuisine = { slug: string; name: string };
 export type Kitchen = {
   slug: string;
@@ -212,6 +254,8 @@ export type Kitchen = {
   logo_url: string | null;
   cover_url: string | null;
   cuisines: Cuisine[];
+  /** Missing before the first review. */
+  rating?: Rating;
 };
 export type KitchenCard = Kitchen & {
   accepting: boolean;

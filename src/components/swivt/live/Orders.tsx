@@ -23,6 +23,7 @@ import {
   useToast,
 } from "./kit";
 import { RiderMap } from "./Map";
+import { ReviewPanel } from "./Reviews";
 import { failed, headline, over, statusText } from "./orderText";
 import { timeLabel } from "./Schedule";
 import { useSession } from "./Session";
@@ -326,6 +327,7 @@ function OrderView({
         <div className="ops-stack min-w-0">
           {payment && <PaymentPanel order={order} payment={payment} reload={reload} />}
           {!pickup && ridden.includes(order.status) && <RiderPanel key={order.status} order={order} />}
+          <ReviewPanel order={order} reload={reload} />
           <Progress order={order} />
           {["rejected", "cancelled"].includes(order.status) && reason && (
             <p className="allergen-note">
@@ -390,6 +392,12 @@ function OrderView({
             <div>
               <span>Delivery fee</span>
               <b>{order.delivery_fee_minor ? kwacha(order.delivery_fee_minor) : "Free"}</b>
+            </div>
+          )}
+          {order.discount && (
+            <div>
+              <span>Coupon {order.discount.code}</span>
+              <b>−{kwacha(order.discount.amount_minor)}</b>
             </div>
           )}
           <div className="summary-total">

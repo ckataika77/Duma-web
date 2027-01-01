@@ -149,6 +149,17 @@ export function Checkout({
             <b>{cart.fee === null ? "–" : cart.fee ? kwacha(cart.fee) : "Free"}</b>
           </div>
         )}
+        {cart.discount > 0 && (
+          <div>
+            <span>Coupon {cart.coupon?.code}</span>
+            <b>−{kwacha(cart.discount)}</b>
+          </div>
+        )}
+        {cart.coupon?.refusal && (
+          <p className="form-error">
+            Coupon {cart.coupon.code} takes nothing off. {cart.coupon.refusal.message}
+          </p>
+        )}
         <div className="summary-total">
           <span>Total</span>
           <strong>{cart.total === null ? "–" : kwacha(cart.total)}</strong>
