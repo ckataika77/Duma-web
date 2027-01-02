@@ -91,7 +91,8 @@ In `.env.local`, which is gitignored. Never commit or print its values.
   for a guest.
 - `live/Offers.tsx`: the coupons restaurants list, and the cart's coupon box. The
   API decides what a coupon is worth; `quote.coupon.refusal` says why it takes
-  nothing off. A guest signs in first. `live/Reviews.tsx`: ratings, a
+  nothing off. `menu_items` are the only dishes it is for; empty means all food.
+  A guest signs in first. `live/Reviews.tsx`: ratings, a
   restaurant's reviews, and writing one on a received order (`order.review`).
 - `stored.ts` (`useStored`): only for what the API can't store yet, such as
   saved restaurants.

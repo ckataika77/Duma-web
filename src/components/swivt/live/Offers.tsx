@@ -13,9 +13,20 @@ const offerText = (offer: Offer) =>
   offer.type === "percent"
     ? `${offer.percent}% off${offer.max_discount_minor ? `, up to ${kwacha(offer.max_discount_minor)}` : ""}`
     : `${kwacha(offer.amount_minor ?? 0)} off`;
+/** Such as "On Chambo, Chips and 2 more". */
+const dishesText = (dishes: { name: string }[]) =>
+  `On ${dishes
+    .slice(0, 3)
+    .map((dish) => dish.name)
+    .join(", ")}${dishes.length > 3 ? ` and ${dishes.length - 3} more` : ""}`;
 const conditions = (offer: Offer) =>
   [
-    offer.minimum_order_minor ? `On food from ${kwacha(offer.minimum_order_minor)}` : "On any food",
+    ...(offer.menu_items?.length
+      ? [
+          dishesText(offer.menu_items),
+          ...(offer.minimum_order_minor ? [`with food from ${kwacha(offer.minimum_order_minor)} in all`] : []),
+        ]
+      : [offer.minimum_order_minor ? `On food from ${kwacha(offer.minimum_order_minor)}` : "On any food"]),
     ...(offer.ends_at ? [`until ${moment(offer.ends_at)}`] : []),
   ].join(", ");
 

@@ -242,6 +242,8 @@ export type Offer = {
   amount_minor: number | null;
   max_discount_minor: number | null;
   minimum_order_minor: number;
+  /** The dishes it is for; empty for all food. Missing from an older API. */
+  menu_items?: { id: number; name: string }[];
   currency: string;
   ends_at: string | null;
   restaurant: { slug: string; name: string; logo_url: string | null };
